@@ -1,13 +1,3 @@
-"""Live MQTT feed shared by every browser tab of the UI.
-
-Two layers:
-
-* :class:`FeedBuffer` — pure, thread-safe data structure (ring buffer of recent messages, per-topic
-  statistics, per-second throughput). No network: unit-testable with an injected clock.
-* :class:`MqttFeed` — subscribes with paho-mqtt (network thread) and feeds the buffer. The NiceGUI
-  pages only *read* the buffer from timers, so the UI never blocks on MQTT.
-"""
-
 from __future__ import annotations
 
 import json
@@ -26,14 +16,12 @@ log = logging.getLogger(__name__)
 
 @dataclass(frozen=True, slots=True)
 class FeedMessage:
-    """One MQTT message as received by the UI."""
-
-    seq: int  # Monotonic sequence number, used for incremental UI updates.
-    received_at: float  # Unix time (s) of reception, real time.
+    seq: int
+    received_at: float
     topic: str
-    payload: str  # Raw payload decoded as UTF-8 (replacement chars if not text).
+    payload: str
     retained: bool = False
-    data: Any = None  # Parsed JSON payload, or None if the payload is not JSON.
+    data: Any = None
 
     @property
     def size(self) -> int:
@@ -50,15 +38,12 @@ class TopicStats:
 
 @dataclass(slots=True)
 class _Second:
-    """Messages and bytes received during one wall-clock second."""
-
     second: int
     messages: int = 0
     bytes: int = 0
 
 
 def parse_payload(raw: bytes) -> tuple[str, Any]:
-    """Decodes a payload; returns (text, parsed JSON or None)."""
     text = raw.decode("utf-8", errors="replace")
     try:
         return text, json.loads(text)
@@ -68,8 +53,6 @@ def parse_payload(raw: bytes) -> tuple[str, Any]:
 
 @dataclass
 class FeedBuffer:
-    """Thread-safe store of the most recent messages and live statistics."""
-
     capacity: int = 500
     history_seconds: int = 120
     clock: Callable[[], float] = time.time
@@ -111,12 +94,10 @@ class FeedBuffer:
         return msg
 
     def since(self, seq: int) -> list[FeedMessage]:
-        """Messages newer than `seq` (oldest first)."""
         with self._lock:
             return [m for m in self._messages if m.seq > seq]
 
     def latest(self, n: int) -> list[FeedMessage]:
-        """The `n` most recent messages (newest first)."""
         with self._lock:
             items = list(self._messages)[-n:] if n > 0 else []
         items.reverse()
@@ -130,7 +111,6 @@ class FeedBuffer:
             )
 
     def throughput(self, seconds: int = 60) -> list[tuple[int, int, int]]:
-        """(unix_second, messages, bytes) for each of the last `seconds` *completed* seconds, zero-filled."""
         current = int(self.clock())
         with self._lock:
             by_second = {s.second: s for s in self._seconds}
@@ -141,7 +121,6 @@ class FeedBuffer:
         return out
 
     def rate(self, window: int = 5) -> tuple[float, float]:
-        """Average (messages/s, bytes/s) over the last `window` completed seconds."""
         series = self.throughput(window)
         if not series:
             return 0.0, 0.0
@@ -154,8 +133,6 @@ class FeedBuffer:
 
 
 class MqttFeed:
-    """Background MQTT subscriber feeding a :class:`FeedBuffer`."""
-
     def __init__(self, host: str, port: int, topics: tuple[str, ...], buffer: FeedBuffer | None = None) -> None:
         self.host = host
         self.port = port
@@ -178,7 +155,6 @@ class MqttFeed:
         return f"{self.host}:{self.port}"
 
     def start(self) -> None:
-        """Connects asynchronously; paho retries in its network thread until the broker is up."""
         log.info("connecting to MQTT broker %s", self.endpoint)
         self._client.connect_async(self.host, self.port, keepalive=30)
         self._client.loop_start()
@@ -187,7 +163,6 @@ class MqttFeed:
         self._client.disconnect()
         self._client.loop_stop()
 
-    # --- paho callbacks (network thread) ---------------------------------------------------------
     def _on_connect(self, client: mqtt.Client, _userdata: Any, _flags: Any, reason_code: Any, _props: Any) -> None:
         if reason_code.is_failure:
             self.last_error = str(reason_code)

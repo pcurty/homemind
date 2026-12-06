@@ -17,7 +17,7 @@ MqttTransport::MqttTransport(const std::string& server_uri, const std::string& c
                    .will(mqtt::message(status_topic_, "offline", 1, true))
                    .finalize();
 
-    client_.set_connected_handler([this](const std::string& /*cause*/) {
+    client_.set_connected_handler([this](const std::string&) {
         spdlog::info("MQTT connected to {}", client_.get_server_uri());
         try {
             client_.publish(status_topic_, "online", 1, true);
@@ -41,7 +41,6 @@ bool MqttTransport::connect(const std::function<bool()>& keep_trying, std::chron
         } catch (const mqtt::exception& e) {
             spdlog::warn("MQTT connect failed: {} — retrying in {}s", e.what(), retry.count());
         }
-        // Sleep in small slices so that a shutdown request is honoured quickly.
         const auto until = std::chrono::steady_clock::now() + retry;
         while (keep_trying() && std::chrono::steady_clock::now() < until) {
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -55,7 +54,6 @@ void MqttTransport::disconnect() {
         return;
     }
     try {
-        // Graceful shutdown: the LWT is not sent on a clean disconnect, so announce it ourselves.
         client_.publish(status_topic_, "offline", 1, true)->wait_for(std::chrono::seconds(2));
         client_.disconnect()->wait_for(std::chrono::seconds(2));
     } catch (const mqtt::exception& e) {
@@ -78,4 +76,4 @@ bool MqttTransport::publish(std::string_view topic, std::string_view payload, in
 
 bool MqttTransport::is_connected() const { return client_.is_connected(); }
 
-}  // namespace homemind::app
+}

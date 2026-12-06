@@ -1,4 +1,3 @@
-# Root build context is used by the C++ images: send only what they need.
 .git
 build
 **/.venv

@@ -15,7 +15,6 @@ std::optional<Reading> SensorBase::poll(std::int64_t now_ms) {
     const bool period_elapsed =
         !last_publish_ms_ || (now_ms - *last_publish_ms_) >= policy_.period_ms;
 
-    // Periodic-only sensors are not sampled between publications: like real firmware, they sleep.
     if (!period_elapsed && !policy_.on_change) {
         return std::nullopt;
     }
@@ -31,4 +30,4 @@ std::optional<Reading> SensorBase::poll(std::int64_t now_ms) {
     return Reading{device_id_, now_ms, value, unit_};
 }
 
-}  // namespace homemind::core
+}

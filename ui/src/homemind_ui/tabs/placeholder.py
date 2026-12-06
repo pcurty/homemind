@@ -1,5 +1,3 @@
-"""Placeholder content for tabs implemented in later phases."""
-
 from __future__ import annotations
 
 from nicegui import ui

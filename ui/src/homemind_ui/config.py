@@ -1,5 +1,3 @@
-"""Runtime settings, read from environment variables (and from a `.env` file when present)."""
-
 from __future__ import annotations
 
 import os
@@ -10,7 +8,6 @@ from dotenv import load_dotenv
 
 
 def _load_dotenv() -> None:
-    """Loads the closest `.env` (ui/ or repository root) without overriding real env variables."""
     here = Path(__file__).resolve()
     for parent in here.parents:
         candidate = parent / ".env"

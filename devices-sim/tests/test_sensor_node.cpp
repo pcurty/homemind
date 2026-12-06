@@ -1,5 +1,3 @@
-// SensorBase publishing policy and SensorNode, tested against a fake transport:
-// this is exactly the seam that lets a simulated sensor be swapped for a real one (and MQTT for anything).
 #include <gtest/gtest.h>
 
 #include <string>
@@ -29,7 +27,6 @@ struct FakeTransport final : ITransport {
     bool is_connected() const override { return online; }
 };
 
-// A sensor whose value is controlled by the test.
 class ScriptedSensor final : public SensorBase {
 public:
     ScriptedSensor(PublishPolicy policy, Value* source) : SensorBase("dev-1", "home/test/x", "u", policy), src_(source) {}
@@ -45,7 +42,7 @@ private:
     Value* src_;
 };
 
-}  // namespace
+}
 
 TEST(SensorBase, PeriodicPublishesFirstThenEveryPeriod) {
     Value v = 1.0;
@@ -55,7 +52,6 @@ TEST(SensorBase, PeriodicPublishesFirstThenEveryPeriod) {
     EXPECT_FALSE(s.poll(999));
     EXPECT_TRUE(s.poll(1000));
     EXPECT_FALSE(s.poll(1500));
-    // Periodic sensors are not sampled between publications (sleeping firmware).
     EXPECT_EQ(s.measures, 2);
 }
 
@@ -70,7 +66,7 @@ TEST(SensorBase, OnChangePublishesImmediatelyAndHeartbeats) {
     EXPECT_EQ(std::get<bool>(r->value), true);
     EXPECT_EQ(r->ts_ms, 200);
     EXPECT_FALSE(s.poll(300));
-    EXPECT_TRUE(s.poll(10'200));  // Heartbeat even without change.
+    EXPECT_TRUE(s.poll(10'200));
 }
 
 TEST(SensorNode, PublishesJsonOnSensorTopic) {

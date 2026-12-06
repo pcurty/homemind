@@ -1,12 +1,3 @@
-// devices-sim — simulated ESP32 sensor nodes for the HomeMind virtual house.
-//
-// Main loop (real time, every `tick_ms`):
-//   1. advance the simulated clock by real_elapsed * speed;
-//   2. step the physical models in fixed `physics_step_s` sub-steps (deterministic for a given seed);
-//   3. after each sub-step, let every sensor node publish the readings that are due.
-//
-// Usage: devices-sim [config.yaml]   (or SIM_CONFIG=...; defaults to config/config.yaml)
-
 #include <spdlog/spdlog.h>
 
 #include <atomic>
@@ -28,7 +19,7 @@ namespace {
 
 std::atomic<bool> g_stop{false};
 
-void on_signal(int /*signum*/) { g_stop.store(true); }
+void on_signal(int) { g_stop.store(true); }
 
 std::string config_path(int argc, char** argv) {
     if (argc > 1) {
@@ -45,7 +36,6 @@ std::int64_t wall_clock_ms() {
     return duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count();
 }
 
-// Builds the sensors of every room and attaches them to the node.
 void attach_sensors(const homemind::app::AppConfig& cfg, const homemind::sim::House& house,
                     homemind::core::SensorNode& node) {
     using namespace homemind;
@@ -56,7 +46,6 @@ void attach_sensors(const homemind::app::AppConfig& cfg, const homemind::sim::Ho
         for (const auto& s : entry.sensors) {
             const std::string topic = cfg.mqtt.topic_prefix + "/" + entry.room.id + "/" + s.type;
             const auto period_ms = static_cast<std::int64_t>(s.period_s * 1000.0);
-            // Each sensor gets its own noise stream derived from the global seed.
             const std::uint32_t seed = cfg.simulation.seed * 7919u + ++sensor_index;
 
             if (s.type == "temperature") {
@@ -72,7 +61,7 @@ void attach_sensors(const homemind::app::AppConfig& cfg, const homemind::sim::Ho
     }
 }
 
-}  // namespace
+}
 
 int main(int argc, char** argv) {
     using namespace homemind;
@@ -91,12 +80,10 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
-    // --- Build the simulated house ---------------------------------------------------------------
     std::vector<sim::RoomConfig> rooms;
     for (const auto& entry : cfg.rooms) {
         rooms.push_back(entry.room);
     }
-    // NOTE: sensors keep references to the house rooms: `house` must outlive `node` and never be moved.
     sim::House house(std::move(rooms), std::make_unique<sim::SyntheticOutdoor>(cfg.outdoor), cfg.occupant,
                      cfg.simulation.seed);
 
@@ -112,15 +99,14 @@ int main(int argc, char** argv) {
         return EXIT_SUCCESS;
     }
 
-    // --- Main loop -------------------------------------------------------------------------------
     app::SimClock sim_clock(wall_clock_ms(), cfg.simulation.speed);
     const double step_s = cfg.simulation.physics_step_s;
     const auto step_ms = static_cast<std::int64_t>(step_s * 1000.0);
     const auto tick = std::chrono::milliseconds(cfg.simulation.tick_ms);
 
-    std::int64_t physics_ms = sim_clock.now_ms();  // Time up to which the models have been integrated.
+    std::int64_t physics_ms = sim_clock.now_ms();
     house.step(physics_ms, 0.0);
-    node.poll(physics_ms);  // Initial readings, like a device publishing right after boot.
+    node.poll(physics_ms);
 
     auto last = clock::now();
     auto next_tick = last + tick;
@@ -133,7 +119,6 @@ int main(int argc, char** argv) {
         sim_clock.advance(std::chrono::duration<double>(now - last).count());
         last = now;
 
-        // Fixed-step integration: same results whatever the real-time tick jitter.
         while (physics_ms + step_ms <= sim_clock.now_ms()) {
             physics_ms += step_ms;
             house.step(physics_ms, step_s);
@@ -154,7 +139,7 @@ int main(int argc, char** argv) {
                          st.published, st.dropped);
         }
         if (next_tick < clock::now()) {
-            next_tick = clock::now() + tick;  // We fell behind (e.g. suspended): do not try to catch up.
+            next_tick = clock::now() + tick;
         }
     }
 

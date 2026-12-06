@@ -1,8 +1,3 @@
-"""HomeMind web UI (NiceGUI).
-
-Run locally:  uv run homemind-ui     (MQTT_HOST / MQTT_PORT / UI_PORT from env or .env)
-"""
-
 from __future__ import annotations
 
 import logging
@@ -16,7 +11,6 @@ from homemind_ui.tabs import backstage, placeholder
 
 log = logging.getLogger("homemind_ui")
 
-# (tab id, label, icon) — order of the tabs in the header.
 TABS = [
     ("house", "House", "home"),
     ("data", "Data", "table_chart"),
@@ -24,11 +18,10 @@ TABS = [
     ("ai", "AI / Alerts", "notifications_active"),
     ("assistant", "Assistant", "forum"),
 ]
-DEFAULT_TAB = "backstage"  # The only functional tab in phase 1.
+DEFAULT_TAB = "backstage"
 
 
 def build_root(feed: MqttFeed) -> None:
-    """Root page: header with tabs, one panel per tab."""
     theme.apply_theme()
     ui.page_title("HomeMind")
 
@@ -73,7 +66,6 @@ def run() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
     settings = Settings.from_env()
 
-    # One MQTT subscription for the whole process, shared by every browser tab.
     feed = MqttFeed(settings.mqtt_host, settings.mqtt_port, settings.mqtt_topics)
     app.on_startup(feed.start)
     app.on_shutdown(feed.stop)

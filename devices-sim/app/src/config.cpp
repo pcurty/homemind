@@ -10,7 +10,6 @@ namespace homemind::app {
 
 namespace {
 
-// Reads node[key] as T if present, keeping `fallback` otherwise.
 template <typename T>
 T get_or(const YAML::Node& node, const char* key, T fallback) {
     if (node && node[key]) {
@@ -58,7 +57,7 @@ RoomEntry parse_room(const YAML::Node& node) {
     return entry;
 }
 
-}  // namespace
+}
 
 AppConfig load_config(const std::string& path) {
     YAML::Node root;
@@ -132,4 +131,4 @@ void apply_env_overrides(AppConfig& config) {
     }
 }
 
-}  // namespace homemind::app
+}

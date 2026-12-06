@@ -1,5 +1,3 @@
-"""Unit tests of the live feed buffer and of the formatting helpers (no broker needed)."""
-
 from __future__ import annotations
 
 import threading
@@ -27,7 +25,7 @@ def test_parse_payload_json_and_text() -> None:
     assert data["value"] == 21.4 and data["unit"] == "°C"
     assert text.startswith("{")
     assert parse_payload(b"online") == ("online", None)
-    assert parse_payload(b"\xff")[1] is None  # Not UTF-8: replaced, not crashing.
+    assert parse_payload(b"\xff")[1] is None
 
 
 def test_buffer_keeps_most_recent_messages() -> None:
@@ -35,7 +33,7 @@ def test_buffer_keeps_most_recent_messages() -> None:
     for i in range(5):
         buf.add(f"home/r{i}/temperature", PAYLOAD)
     latest = buf.latest(10)
-    assert [m.seq for m in latest] == [5, 4, 3]  # Newest first, capacity respected.
+    assert [m.seq for m in latest] == [5, 4, 3]
     assert buf.total_messages == 5
     assert [m.seq for m in buf.since(3)] == [4, 5]
 
@@ -55,10 +53,10 @@ def test_throughput_counts_completed_seconds_only() -> None:
     clock = FakeClock(100.2)
     buf = FeedBuffer(clock=clock)
     for _ in range(4):
-        buf.add("a", b"1234")  # second 100
+        buf.add("a", b"1234")
     clock.t = 101.5
-    buf.add("a", b"12")  # second 101
-    clock.t = 102.1  # current (incomplete) second = 102
+    buf.add("a", b"12")
+    clock.t = 102.1
     series = buf.throughput(3)
     assert series == [(99, 0, 0), (100, 4, 16), (101, 1, 2)]
     msgs, bytes_ = buf.rate(2)

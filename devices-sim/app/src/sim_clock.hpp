@@ -1,5 +1,4 @@
 #pragma once
-// Simulated clock: real elapsed time multiplied by an acceleration factor.
 
 #include <cstdint>
 
@@ -9,7 +8,6 @@ class SimClock {
 public:
     SimClock(std::int64_t start_ms, double speed) : now_ms_(static_cast<double>(start_ms)), speed_(speed) {}
 
-    /// Advances by `wall_dt_s` real seconds and returns the simulated seconds that elapsed.
     double advance(double wall_dt_s) {
         if (paused_ || wall_dt_s <= 0) {
             return 0.0;
@@ -26,9 +24,9 @@ public:
     [[nodiscard]] bool paused() const { return paused_; }
 
 private:
-    double now_ms_;  // double: keeps sub-millisecond accumulation exact enough at x1.
+    double now_ms_;
     double speed_;
     bool paused_{false};
 };
 
-}  // namespace homemind::app
+}

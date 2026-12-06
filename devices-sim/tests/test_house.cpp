@@ -23,7 +23,7 @@ House make_house(std::uint32_t seed) {
                  seed);
 }
 
-}  // namespace
+}
 
 TEST(House, SameSeedSameStory) {
     House a = make_house(7);
@@ -54,14 +54,13 @@ TEST(House, MotionOnlyWhereTheOccupantIs) {
     for (std::int64_t t = 9 * kMsPerHour; t < 21 * kMsPerHour; t += 10'000) {
         h.step(t, 10.0);
         for (std::size_t i = 0; i < 3; ++i) {
-            // A PIR may still be high (hold time) just after the occupant left; never elsewhere for long.
             if (h.room(i).motion) {
                 ++motion_steps;
                 EXPECT_LE(t - h.room(i).last_trigger_ms, 60'000);
             }
         }
     }
-    EXPECT_GT(motion_steps, 100);  // Daytime activity is visible.
+    EXPECT_GT(motion_steps, 100);
 }
 
 TEST(House, TemperaturesStayPlausibleOverAWeek) {
@@ -85,7 +84,7 @@ TEST(SimSensors, TemperatureIsNoisyAndQuantized) {
         auto r = sensor.poll(t);
         ASSERT_TRUE(r);
         const double v = std::get<double>(r->value);
-        EXPECT_NEAR(v * 10.0, std::round(v * 10.0), 1e-6);  // 0.1 °C resolution
+        EXPECT_NEAR(v * 10.0, std::round(v * 10.0), 1e-6);
         sum += v;
         ++n;
     }

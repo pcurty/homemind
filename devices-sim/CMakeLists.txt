@@ -1,9 +1,3 @@
-# devices-sim: simulated ESP32 sensor nodes.
-#
-#   homemind_core  PORTABLE (std only): ISensor, ITransport, Reading/JSON, SensorNode, noise.
-#   homemind_sim   simulation models + simulated sensors (std only, host side).
-#   devices-sim    executable: YAML config, paho MQTT transport, simulated clock, main loop.
-
 add_library(homemind_core STATIC
   core/src/reading.cpp
   core/src/isensor.cpp

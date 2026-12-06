@@ -1,9 +1,3 @@
-""" "Behind the scenes" tab — what really travels on the wire.
-
-Phase 1: live MQTT feed, throughput, per-topic statistics, broker status.
-Phase 4 adds the animated pipeline, the simulator internal state, ground truth and the control panel.
-"""
-
 from __future__ import annotations
 
 import time
@@ -16,7 +10,7 @@ from nicegui import ui
 from homemind_ui import theme
 from homemind_ui.mqtt_feed import FeedMessage, MqttFeed, TopicStats, parse_payload
 
-FEED_ROWS = 150  # Rows displayed in the live table (the buffer keeps more).
+FEED_ROWS = 150
 REFRESH_S = 0.5
 
 FEED_COLUMNS = [
@@ -46,7 +40,6 @@ _PAYLOAD_SLOT = r"""
 
 
 def matches_filter(topic: str, query: str) -> bool:
-    """MQTT wildcard filter (`home/+/temperature`, `home/kitchen/#`) or plain substring."""
     query = query.strip()
     if not query:
         return True
@@ -59,7 +52,6 @@ def matches_filter(topic: str, query: str) -> bool:
 
 
 def format_value(data: Any, raw: str) -> str:
-    """Short human-readable value for a payload: `21.4 °C`, `true`, or the raw text."""
     if isinstance(data, dict) and "value" in data:
         value = data["value"]
         if isinstance(value, bool):
@@ -147,11 +139,9 @@ def _throughput_chart() -> ui.echart:
 
 
 def build(feed: MqttFeed) -> None:
-    """Builds the tab content inside the current container."""
     buffer = feed.buffer
     state = {"paused": False, "filter": "", "last_seq": -1, "last_filter": None}
 
-    # --- KPIs -------------------------------------------------------------------------------------
     with ui.row().classes("w-full gap-4 flex-wrap"):
         kpi_rate = _kpi("Throughput", "msg/s")
         kpi_bw = _kpi("Bandwidth", "kB/s")
@@ -164,7 +154,6 @@ def build(feed: MqttFeed) -> None:
                 broker_label = ui.label(feed.endpoint).classes("mono text-base")
             broker_status = ui.label("connecting…").classes("hm-muted text-xs")
 
-    # --- Throughput chart + topics -----------------------------------------------------------------
     with ui.row().classes("w-full gap-4 no-wrap max-lg:flex-wrap"):
         with ui.card().classes("hm-card p-4 flex-[3] min-w-[320px]"):
             with ui.row().classes("w-full items-center justify-between"):
@@ -179,7 +168,6 @@ def build(feed: MqttFeed) -> None:
             topics_table.classes("hm-table w-full h-56").props("dense flat virtual-scroll")
             topics_table.add_slot("body-cell-topic", _TOPIC_SLOT)
 
-    # --- Live feed ---------------------------------------------------------------------------------
     with ui.card().classes("hm-card p-4 w-full gap-3"):
         with ui.row().classes("w-full items-center gap-3"):
             ui.html('<span class="hm-dot live"></span>', sanitize=False)
@@ -198,7 +186,6 @@ def build(feed: MqttFeed) -> None:
         feed_table.add_slot("body-cell-topic", _TOPIC_SLOT)
         feed_table.add_slot("body-cell-payload", _PAYLOAD_SLOT)
 
-    # --- Periodic refresh --------------------------------------------------------------------------
     def refresh() -> None:
         now = time.time()
         rate, bw = buffer.rate(5)

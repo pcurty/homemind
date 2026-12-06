@@ -10,7 +10,6 @@ using namespace homemind::core;
 TEST(Iso8601, Epoch) { EXPECT_EQ(format_iso8601_utc(0), "1970-01-01T00:00:00.000Z"); }
 
 TEST(Iso8601, KnownInstantWithMilliseconds) {
-    // 2026-12-06T08:15:30.123Z
     EXPECT_EQ(format_iso8601_utc(1796544930123), "2026-12-06T08:15:30.123Z");
 }
 

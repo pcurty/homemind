@@ -8,7 +8,6 @@ using namespace homemind::sim;
 
 TEST(Thermal, RelaxesTowardOutdoorWithoutHeating) {
     const ThermalParams p{10.0, 3.0};
-    // After exactly one time constant, 1/e of the initial gap remains.
     const double t = thermal_step(20.0, 0.0, false, 0.0, p, 10.0 * 3600.0);
     EXPECT_NEAR(t, 20.0 / std::exp(1.0), 1e-9);
 }
@@ -25,18 +24,17 @@ TEST(Thermal, ExactIntegrationIsStepSizeIndependent) {
 
 TEST(Thermal, HeatingRaisesEquilibrium) {
     const ThermalParams p{10.0, 3.0};
-    // Equilibrium with heater on: T_out + tau * heat_rate = 5 + 30 = 35 °C.
     const double t = thermal_step(20.0, 5.0, true, 0.0, p, 1000.0 * 3600.0);
     EXPECT_NEAR(t, 35.0, 1e-6);
 }
 
 TEST(Thermostat, HysteresisBand) {
-    Thermostat th(20.0, 1.0);  // ON at <= 19.5, OFF at >= 20.5
+    Thermostat th(20.0, 1.0);
     EXPECT_FALSE(th.update(20.0));
     EXPECT_TRUE(th.update(19.5));
-    EXPECT_TRUE(th.update(20.2));  // Still heating inside the band.
+    EXPECT_TRUE(th.update(20.2));
     EXPECT_FALSE(th.update(20.5));
-    EXPECT_FALSE(th.update(19.8));  // Still off inside the band.
+    EXPECT_FALSE(th.update(19.8));
 }
 
 TEST(Thermostat, KeepsRoomAroundSetpointInClosedLoop) {
@@ -44,9 +42,9 @@ TEST(Thermostat, KeepsRoomAroundSetpointInClosedLoop) {
     const ThermalParams p{12.0, 2.5};
     double t = 15.0;
     double lo = 100, hi = -100;
-    for (int i = 0; i < 6 * 24 * 60; ++i) {  // 24 h with 10 s steps
+    for (int i = 0; i < 6 * 24 * 60; ++i) {
         t = thermal_step(t, 5.0, th.update(t), 0.0, p, 10.0);
-        if (i > 6 * 60 * 6) {  // after 6 h of warm-up
+        if (i > 6 * 60 * 6) {
             lo = std::min(lo, t);
             hi = std::max(hi, t);
         }
