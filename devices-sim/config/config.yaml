@@ -36,6 +36,11 @@ routine:
   unexpected_outing_prob: 0.25
   weekend_outing_prob: 0.6
 
+# Random anomalies (they can also be injected on demand via home/_sim/cmd).
+anomalies:
+  random: true
+  mean_interval_h: 6     # simulated hours between two random anomalies, on average
+
 occupant:
   pir_hold_s: 60
   trips_per_hour: 1.2

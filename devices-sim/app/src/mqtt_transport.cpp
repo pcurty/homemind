@@ -21,8 +21,26 @@ MqttTransport::MqttTransport(const std::string& server_uri, const std::string& c
         spdlog::info("MQTT connected to {}", client_.get_server_uri());
         try {
             client_.publish(status_topic_, "online", 1, true);
+            std::lock_guard lock(subscriptions_mutex_);
+            for (const auto& [topic, handler] : subscriptions_) {
+                client_.subscribe(topic, 1);
+            }
         } catch (const mqtt::exception& e) {
-            spdlog::warn("cannot publish status: {}", e.what());
+            spdlog::warn("cannot restore session: {}", e.what());
+        }
+    });
+    client_.set_message_callback([this](mqtt::const_message_ptr msg) {
+        MessageHandler handler;
+        {
+            std::lock_guard lock(subscriptions_mutex_);
+            for (const auto& [topic, h] : subscriptions_) {
+                if (topic == msg->get_topic()) {
+                    handler = h;
+                }
+            }
+        }
+        if (handler) {
+            handler(msg->get_topic(), msg->get_payload_str());
         }
     });
     client_.set_connection_lost_handler([](const std::string& cause) {
@@ -77,5 +95,32 @@ bool MqttTransport::publish(std::string_view topic, std::string_view payload, in
 }
 
 bool MqttTransport::is_connected() const { return client_.is_connected(); }
+
+void MqttTransport::subscribe(const std::string& topic, MessageHandler handler) {
+    {
+        std::lock_guard lock(subscriptions_mutex_);
+        subscriptions_.emplace_back(topic, std::move(handler));
+    }
+    if (client_.is_connected()) {
+        try {
+            client_.subscribe(topic, 1)->wait_for(std::chrono::seconds(5));
+        } catch (const mqtt::exception& e) {
+            spdlog::warn("subscribe to {} failed: {}", topic, e.what());
+        }
+    }
+}
+
+void MqttTransport::unsubscribe(const std::string& topic) {
+    {
+        std::lock_guard lock(subscriptions_mutex_);
+        std::erase_if(subscriptions_, [&](const auto& s) { return s.first == topic; });
+    }
+    if (client_.is_connected()) {
+        try {
+            client_.unsubscribe(topic);
+        } catch (const mqtt::exception&) {
+        }
+    }
+}
 
 }

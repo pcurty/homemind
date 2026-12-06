@@ -156,6 +156,10 @@ AppConfig load_config(const std::string& path) {
         cfg.house.routine.weekend_outing_prob =
             get_or(routine, "weekend_outing_prob", cfg.house.routine.weekend_outing_prob);
 
+        const auto anomalies = root["anomalies"];
+        cfg.anomalies.random_enabled = get_or(anomalies, "random", cfg.anomalies.random_enabled);
+        cfg.anomalies.mean_interval_h = get_or(anomalies, "mean_interval_h", cfg.anomalies.mean_interval_h);
+
         const auto occ = root["occupant"];
         cfg.house.occupant.pir_hold_s = get_or(occ, "pir_hold_s", cfg.house.occupant.pir_hold_s);
         cfg.house.occupant.trips_per_hour = get_or(occ, "trips_per_hour", cfg.house.occupant.trips_per_hour);
@@ -204,6 +208,9 @@ void apply_env_overrides(AppConfig& config) {
     }
     if (const char* v = std::getenv("SIM_START"); v && *v) {
         config.simulation.start = v;
+    }
+    if (const char* v = std::getenv("SIM_RANDOM_ANOMALIES"); v && *v) {
+        config.anomalies.random_enabled = std::string(v) != "false" && std::string(v) != "0";
     }
 }
 

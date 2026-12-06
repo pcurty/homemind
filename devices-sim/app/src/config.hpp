@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "homemind/sim/anomalies.hpp"
 #include "homemind/sim/house.hpp"
 #include "homemind/sim/outdoor.hpp"
 
@@ -53,6 +54,7 @@ struct AppConfig {
     WeatherConfig weather;
     sim::SyntheticOutdoor::Params fallback_weather;
     sim::HouseConfig house;
+    sim::AnomalyConfig anomalies;
     std::vector<sim::RoomConfig> rooms;
     std::vector<DeviceEntry> devices;
 };
@@ -60,7 +62,8 @@ struct AppConfig {
 /// Throws std::runtime_error with a readable message on invalid configuration.
 AppConfig load_config(const std::string& path);
 
-/// Applies MQTT_HOST, MQTT_PORT, SIM_SPEED, SIM_SEED and SIM_START so docker-compose can override the YAML.
+/// Applies MQTT_HOST, MQTT_PORT, SIM_SPEED, SIM_SEED, SIM_START and SIM_RANDOM_ANOMALIES so docker-compose can
+/// override the YAML.
 void apply_env_overrides(AppConfig& config);
 
 /// Parses "now" (returns `now_ms`) or "YYYY-MM-DDTHH:MM:SSZ".
