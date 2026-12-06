@@ -7,11 +7,14 @@ import time
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 import paho.mqtt.client as mqtt
 
 log = logging.getLogger(__name__)
+
+HISTORY_POINTS = 240
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,6 +39,8 @@ class TopicStats:
     count: int = 0
     last_payload: str = ""
     last_seen: float = 0.0
+    last_data: Any = None
+    history: deque[tuple[int, float]] = field(default_factory=lambda: deque(maxlen=HISTORY_POINTS))
 
 
 @dataclass(slots=True)
@@ -54,6 +59,25 @@ def parse_payload(raw: bytes) -> tuple[str, Any]:
         return text, None
 
 
+def parse_ts_ms(ts: str) -> int | None:
+    """ISO-8601 UTC timestamp of a reading -> Unix epoch in ms (None if invalid)."""
+    try:
+        return int(datetime.fromisoformat(ts).timestamp() * 1000)
+    except (TypeError, ValueError):
+        return None
+
+
+def reading_point(data: Any) -> tuple[int, float] | None:
+    """(simulated ts in ms, numeric value) for a sensor reading payload; booleans become 0/1."""
+    if not isinstance(data, dict) or "ts" not in data or "value" not in data:
+        return None
+    value = data["value"]
+    if not isinstance(value, int | float):
+        return None
+    ts = parse_ts_ms(data["ts"])
+    return None if ts is None else (ts, float(value))
+
+
 @dataclass
 class FeedBuffer:
     """Thread-safe store of the most recent messages and live statistics."""
@@ -67,8 +91,10 @@ class FeedBuffer:
     _topics: dict[str, TopicStats] = field(init=False, default_factory=dict)
     _lock: threading.Lock = field(init=False, default_factory=threading.Lock)
     _seq: int = field(init=False, default=0)
+    _sim_clock: deque[tuple[float, int]] = field(init=False, default_factory=lambda: deque(maxlen=64))
     total_messages: int = field(init=False, default=0)
     total_bytes: int = field(init=False, default=0)
+    latest_sim_ms: int | None = field(init=False, default=None)
 
     def __post_init__(self) -> None:
         self._messages = deque(maxlen=self.capacity)
@@ -76,6 +102,7 @@ class FeedBuffer:
 
     def add(self, topic: str, raw: bytes, retained: bool = False) -> FeedMessage:
         text, data = parse_payload(raw)
+        point = reading_point(data)
         now = self.clock()
         with self._lock:
             self._seq += 1
@@ -90,6 +117,12 @@ class FeedBuffer:
             stats.count += 1
             stats.last_payload = text
             stats.last_seen = now
+            stats.last_data = data
+            if point is not None:
+                stats.history.append(point)
+                if self.latest_sim_ms is None or point[0] > self.latest_sim_ms:
+                    self.latest_sim_ms = point[0]
+                    self._sim_clock.append((now, point[0]))
 
             sec = int(now)
             if not self._seconds or self._seconds[-1].second != sec:
@@ -113,9 +146,30 @@ class FeedBuffer:
     def topics(self) -> list[TopicStats]:
         with self._lock:
             return sorted(
-                (TopicStats(t.topic, t.count, t.last_payload, t.last_seen) for t in self._topics.values()),
+                (TopicStats(t.topic, t.count, t.last_payload, t.last_seen, t.last_data) for t in self._topics.values()),
                 key=lambda s: s.topic,
             )
+
+    def last_data(self, topic: str) -> Any:
+        with self._lock:
+            stats = self._topics.get(topic)
+            return None if stats is None else stats.last_data
+
+    def history(self, topic: str) -> list[tuple[int, float]]:
+        """Recent (simulated ts ms, value) points of a sensor topic, oldest first."""
+        with self._lock:
+            stats = self._topics.get(topic)
+            return [] if stats is None else list(stats.history)
+
+    def sim_speed(self) -> float | None:
+        """Observed simulated seconds per real second, from the readings' timestamps."""
+        with self._lock:
+            if len(self._sim_clock) < 2:
+                return None
+            (w0, s0), (w1, s1) = self._sim_clock[0], self._sim_clock[-1]
+        if w1 - w0 < 1.0:
+            return None
+        return (s1 - s0) / 1000.0 / (w1 - w0)
 
     def throughput(self, seconds: int = 60) -> list[tuple[int, int, int]]:
         """(unix_second, messages, bytes) for each of the last `seconds` *completed* seconds, zero-filled."""
@@ -174,6 +228,13 @@ class MqttFeed:
     def stop(self) -> None:
         self._client.disconnect()
         self._client.loop_stop()
+
+    def publish(self, topic: str, payload: dict[str, Any] | str, retain: bool = False) -> bool:
+        """Publishes a JSON object (or a raw string). Returns False when not connected."""
+        if not self.connected:
+            return False
+        body = payload if isinstance(payload, str) else json.dumps(payload)
+        return self._client.publish(topic, body, qos=1, retain=retain).rc == mqtt.MQTT_ERR_SUCCESS
 
     # paho callbacks run in paho's network thread, not in the NiceGUI event loop.
     def _on_connect(self, client: mqtt.Client, _userdata: Any, _flags: Any, reason_code: Any, _props: Any) -> None:

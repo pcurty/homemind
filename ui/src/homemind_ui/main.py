@@ -7,7 +7,7 @@ from nicegui import app, ui
 from homemind_ui import theme
 from homemind_ui.config import Settings
 from homemind_ui.mqtt_feed import MqttFeed
-from homemind_ui.tabs import backstage, placeholder
+from homemind_ui.tabs import backstage, house, placeholder
 
 log = logging.getLogger("homemind_ui")
 
@@ -19,7 +19,7 @@ TABS = [
     ("ai", "AI / Alerts", "notifications_active"),
     ("assistant", "Assistant", "forum"),
 ]
-DEFAULT_TAB = "backstage"  # The only functional tab in phase 1.
+DEFAULT_TAB = "house"
 
 
 def build_root(feed: MqttFeed) -> None:
@@ -42,10 +42,8 @@ def build_root(feed: MqttFeed) -> None:
                 ui.tab(tab_id, label=label, icon=icon)
 
     with ui.tab_panels(tabs, value=DEFAULT_TAB).props("animated=false").classes("w-full bg-transparent"):
-        with ui.tab_panel("house").classes("p-6"):
-            placeholder.build(
-                "home", "House", "Floor plan with live temperature, humidity, presence, heating and alerts."
-            )
+        with ui.tab_panel("house").classes("p-6 gap-4"):
+            house.build(feed)
         with ui.tab_panel("data").classes("p-6"):
             placeholder.build(
                 "table_chart", "Data", "Raw measurements stored in TimescaleDB: filters, sorting, CSV export, charts."

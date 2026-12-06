@@ -9,6 +9,7 @@ dependencies = [
     "nicegui>=4.1.0",
     "paho-mqtt>=2.1",
     "python-dotenv>=1.2.4",
+    "tzdata>=2026.6",
 ]
 
 [project.scripts]
@@ -33,3 +34,5 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+# Nested `with` blocks mirror the NiceGUI layout tree; merging them hurts readability.
+ignore = ["SIM117"]
