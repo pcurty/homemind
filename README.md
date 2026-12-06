@@ -48,6 +48,10 @@ cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build
 cd ui && uv sync && uv run pytest && uv run ruff check . && uv run homemind-ui
 ```
 
+## Acknowledgements
+
+I used Claude (Anthropic's AI assistant) to help me while building this project.
+
 ## License
 
 MIT (added in phase 7).
