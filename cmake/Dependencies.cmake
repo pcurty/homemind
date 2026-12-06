@@ -49,7 +49,19 @@ FetchContent_Declare(nlohmann_json
 FetchContent_MakeAvailable(spdlog yaml-cpp paho-mqtt-cpp nlohmann_json)
 
 # libcurl comes from the system (HTTPS needs the distribution's TLS stack and CA bundle anyway).
-find_package(CURL REQUIRED)
+if(HOMEMIND_BUILD_SIM)
+  find_package(CURL REQUIRED)
+endif()
+
+# libpqxx is built from source against the system libpq (the PostgreSQL wire protocol library).
+if(HOMEMIND_BUILD_GATEWAY)
+  set(SKIP_BUILD_TEST ON CACHE BOOL "" FORCE)
+  set(BUILD_DOC OFF CACHE BOOL "" FORCE)
+  FetchContent_Declare(libpqxx
+    URL https://github.com/jtv/libpqxx/archive/refs/tags/8.0.2.tar.gz
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+  FetchContent_MakeAvailable(libpqxx)
+endif()
 
 if(HOMEMIND_BUILD_TESTS)
   set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
