@@ -17,6 +17,7 @@ log = logging.getLogger(__name__)
 HISTORY_POINTS = 240
 # Topics whose every message matters (not just the last one): kept in their own bounded logs.
 EVENT_TOPICS = ("home/_truth/events", "home/_sim/ack", "home/_ai/alerts")
+OPEN_ALERTS_TOPIC = "home/_ai/alerts/open"
 EVENT_LOG_SIZE = 300
 
 

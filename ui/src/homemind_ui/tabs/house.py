@@ -3,8 +3,9 @@ from __future__ import annotations
 from nicegui import ui
 
 from homemind_ui import theme
+from homemind_ui.ai_model import AI_LABELS
 from homemind_ui.house_state import HouseSnapshot, RoomView, build_snapshot, sparkline_svg, temperature_color
-from homemind_ui.mqtt_feed import MqttFeed
+from homemind_ui.mqtt_feed import OPEN_ALERTS_TOPIC, MqttFeed
 
 # Floor plan as CSS grid areas; rooms not listed here are appended below the plan.
 PLAN_AREAS = '"living_room living_room kitchen" "living_room living_room entrance" "bedroom bedroom entrance"'
@@ -23,6 +24,9 @@ _CSS = """
 .hm-chip.on-motion { color: #34d399; border-color: #34d39966; background: #34d3991a; }
 .hm-chip.on-door { color: #facc15; border-color: #facc1566; background: #facc151a; }
 .hm-chip.on-alarm { color: #a78bfa; border-color: #a78bfa66; background: #a78bfa1a; }
+.hm-chip.on-alert { color: #fecaca; border-color: #f87171; background: #f8717133; font-weight: 600; }
+.hm-room.alerting { border-color: #f87171; box-shadow: 0 0 0 2px #f8717155, 0 0 24px #f8717133; }
+.hm-alert-banner { border: 1px solid #f87171; background: #f871711a; border-radius: 12px; padding: 8px 14px; }
 .hm-chip .material-icons { font-size: 15px; }
 .hm-spark { position: absolute; right: 12px; bottom: 10px; opacity: .85; }
 .hm-presence { position: absolute; top: 14px; right: 14px; width: 12px; height: 12px; border-radius: 50%;
@@ -59,16 +63,18 @@ class RoomTile:
             self.chips = ui.html("", sanitize=False).classes("mt-2 flex gap-2 flex-wrap")
             self.spark = ui.html("", sanitize=False).classes("hm-spark")
 
-    def update(self, room: RoomView | None) -> None:
+    def update(self, room: RoomView | None, alerts: list[dict] | None = None) -> None:
         if room is None:
             return
+        alerts = alerts or []
+        self.box.classes(add="alerting" if alerts else "", remove="" if alerts else "alerting")
         color = temperature_color(room.temperature)
         self.box.style(f"background: linear-gradient(160deg, {color}2e 0%, #121a2e 70%)")
         self.temp.set_text(f"{room.temperature:.1f} °C" if room.temperature is not None else "—")
         self.temp.style(f"color: {color}")
         self.humidity.set_content(_humidity(room.humidity))
         self.presence.classes(add="on" if room.motion else "", remove="" if room.motion else "on")
-        chips = []
+        chips = [_chip("warning", AI_LABELS.get(a["type"], a["type"]), True, "alert") for a in alerts]
         if room.heater is not None:
             chips.append(
                 _chip("local_fire_department", "heating" if room.heater else "heater off", room.heater, "heat")
@@ -114,6 +120,7 @@ def build(feed: MqttFeed) -> None:
             occupancy = ui.label("—").classes("hm-kpi")
             occupancy_note = ui.label("").classes("hm-muted text-sm")
 
+    banner = ui.html("", sanitize=False).classes("w-full")
     with ui.card().classes("hm-card p-4 w-full gap-3"):
         with ui.row().classes("w-full items-center"):
             ui.label("Floor plan").classes("hm-section-title")
@@ -145,10 +152,25 @@ def build(feed: MqttFeed) -> None:
         occupancy.style(f"color: {theme.POSITIVE if occupied else theme.MUTED}")
         occupancy_note.set_text(", ".join(occupied) if occupied else "nobody detected right now")
 
+        open_alerts = buffer.last_data(OPEN_ALERTS_TOPIC)
+        open_alerts = open_alerts if isinstance(open_alerts, list) else []
+        by_room: dict[str, list[dict]] = {}
+        for a in open_alerts:
+            by_room.setdefault(a.get("room") or "", []).append(a)
         for room_id, room in snap.rooms.items():
             if room_id not in tiles:
                 with extra:
                     tiles[room_id] = RoomTile(room_id, False)
-            tiles[room_id].update(room)
+            tiles[room_id].update(room, by_room.get(room_id))
+        banner.set_content(
+            '<div class="hm-alert-banner"><b style="color:#fca5a5">AI alerts</b> · '
+            + " · ".join(
+                f"{AI_LABELS.get(a['type'], a['type'])} ({(a.get('room') or '').replace('_', ' ')})"
+                for a in open_alerts
+            )
+            + "</div>"
+            if open_alerts
+            else ""
+        )
 
     ui.timer(1.0, refresh)

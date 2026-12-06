@@ -8,7 +8,7 @@ from homemind_ui import theme
 from homemind_ui.config import Settings
 from homemind_ui.db import Database
 from homemind_ui.mqtt_feed import MqttFeed
-from homemind_ui.tabs import backstage, data, house, placeholder
+from homemind_ui.tabs import ai, backstage, data, house, placeholder
 
 log = logging.getLogger("homemind_ui")
 
@@ -49,12 +49,8 @@ def build_root(feed: MqttFeed, db: Database) -> None:
             data.build(db)
         with ui.tab_panel("backstage").classes("p-6 gap-4"):
             backstage.build(feed, db)
-        with ui.tab_panel("ai").classes("p-6"):
-            placeholder.build(
-                "notifications_active",
-                "AI / Alerts",
-                "Detected anomalies vs. ground truth, anomaly scores, precision / recall.",
-            )
+        with ui.tab_panel("ai").classes("p-6 gap-4"):
+            ai.build(feed, db)
         with ui.tab_panel("assistant").classes("p-6"):
             placeholder.build(
                 "forum", "Assistant", "Ask questions about the house in natural language, with every tool call visible."
