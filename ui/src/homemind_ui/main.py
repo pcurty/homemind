@@ -6,8 +6,9 @@ from nicegui import app, ui
 
 from homemind_ui import theme
 from homemind_ui.config import Settings
+from homemind_ui.db import Database
 from homemind_ui.mqtt_feed import MqttFeed
-from homemind_ui.tabs import backstage, house, placeholder
+from homemind_ui.tabs import backstage, data, house, placeholder
 
 log = logging.getLogger("homemind_ui")
 
@@ -22,7 +23,7 @@ TABS = [
 DEFAULT_TAB = "house"
 
 
-def build_root(feed: MqttFeed) -> None:
+def build_root(feed: MqttFeed, db: Database) -> None:
     """Root page: header with tabs, one panel per tab."""
     theme.apply_theme()
     ui.page_title("HomeMind")
@@ -44,10 +45,8 @@ def build_root(feed: MqttFeed) -> None:
     with ui.tab_panels(tabs, value=DEFAULT_TAB).props("animated=false").classes("w-full bg-transparent"):
         with ui.tab_panel("house").classes("p-6 gap-4"):
             house.build(feed)
-        with ui.tab_panel("data").classes("p-6"):
-            placeholder.build(
-                "table_chart", "Data", "Raw measurements stored in TimescaleDB: filters, sorting, CSV export, charts."
-            )
+        with ui.tab_panel("data").classes("p-6 gap-4"):
+            data.build(db)
         with ui.tab_panel("backstage").classes("p-6 gap-4"):
             backstage.build(feed)
         with ui.tab_panel("ai").classes("p-6"):
@@ -68,11 +67,14 @@ def run() -> None:
 
     # One MQTT subscription for the whole process, shared by every browser tab.
     feed = MqttFeed(settings.mqtt_host, settings.mqtt_port, settings.mqtt_topics)
+    db = Database(settings.database_url)
     app.on_startup(feed.start)
+    app.on_startup(db.open)
     app.on_shutdown(feed.stop)
+    app.on_shutdown(db.close)
 
     ui.run(
-        root=lambda: build_root(feed),
+        root=lambda: build_root(feed, db),
         host=settings.ui_host,
         port=settings.ui_port,
         title="HomeMind",

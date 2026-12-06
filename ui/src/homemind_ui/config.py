@@ -23,6 +23,7 @@ class Settings:
     mqtt_topics: tuple[str, ...] = field(default=("home/#",))
     ui_host: str = "0.0.0.0"
     ui_port: int = 8080
+    database_url: str = "postgresql://homemind:homemind@localhost:5432/homemind"
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -34,4 +35,5 @@ class Settings:
             mqtt_topics=topics or ("home/#",),
             ui_host=os.getenv("UI_HOST", cls.ui_host),
             ui_port=int(os.getenv("UI_PORT", str(cls.ui_port))),
+            database_url=os.getenv("DATABASE_URL", cls.database_url),
         )
