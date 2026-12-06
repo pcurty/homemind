@@ -1,3 +1,5 @@
+// Usage: devices-sim [config.yaml]   (or SIM_CONFIG=...; defaults to config/config.yaml)
+
 #include <spdlog/spdlog.h>
 
 #include <atomic>
@@ -46,6 +48,7 @@ void attach_sensors(const homemind::app::AppConfig& cfg, const homemind::sim::Ho
         for (const auto& s : entry.sensors) {
             const std::string topic = cfg.mqtt.topic_prefix + "/" + entry.room.id + "/" + s.type;
             const auto period_ms = static_cast<std::int64_t>(s.period_s * 1000.0);
+            // Each sensor gets its own noise stream derived from the global seed.
             const std::uint32_t seed = cfg.simulation.seed * 7919u + ++sensor_index;
 
             if (s.type == "temperature") {
@@ -84,6 +87,7 @@ int main(int argc, char** argv) {
     for (const auto& entry : cfg.rooms) {
         rooms.push_back(entry.room);
     }
+    // NOTE: sensors keep references to the house rooms: `house` must outlive `node` and never be moved.
     sim::House house(std::move(rooms), std::make_unique<sim::SyntheticOutdoor>(cfg.outdoor), cfg.occupant,
                      cfg.simulation.seed);
 
@@ -104,9 +108,9 @@ int main(int argc, char** argv) {
     const auto step_ms = static_cast<std::int64_t>(step_s * 1000.0);
     const auto tick = std::chrono::milliseconds(cfg.simulation.tick_ms);
 
-    std::int64_t physics_ms = sim_clock.now_ms();
+    std::int64_t physics_ms = sim_clock.now_ms();  // Time up to which the models have been integrated.
     house.step(physics_ms, 0.0);
-    node.poll(physics_ms);
+    node.poll(physics_ms);  // Initial readings, like a device publishing right after boot.
 
     auto last = clock::now();
     auto next_tick = last + tick;
@@ -119,6 +123,7 @@ int main(int argc, char** argv) {
         sim_clock.advance(std::chrono::duration<double>(now - last).count());
         last = now;
 
+        // Fixed-step integration: same results whatever the real-time tick jitter.
         while (physics_ms + step_ms <= sim_clock.now_ms()) {
             physics_ms += step_ms;
             house.step(physics_ms, step_s);
@@ -139,7 +144,7 @@ int main(int argc, char** argv) {
                          st.published, st.dropped);
         }
         if (next_tick < clock::now()) {
-            next_tick = clock::now() + tick;
+            next_tick = clock::now() + tick;  // We fell behind (e.g. suspended): do not try to catch up.
         }
     }
 

@@ -1,4 +1,6 @@
 #pragma once
+// Portable (std only): a simulated sensor and a real ESP32 driver implement the same interface,
+// so the rest of the pipeline cannot tell them apart.
 
 #include <cstdint>
 #include <optional>
@@ -13,18 +15,24 @@ class ISensor {
 public:
     virtual ~ISensor() = default;
 
+    /// Hardware-like identifier, e.g. "esp32-kitchen-01".
     [[nodiscard]] virtual std::string_view device_id() const = 0;
 
+    /// Full MQTT topic, e.g. "home/kitchen/temperature".
     [[nodiscard]] virtual std::string_view topic() const = 0;
 
+    /// Called frequently by the node loop. Returns a reading when one must be published at `now_ms`
+    /// (period elapsed, or state change for event-driven sensors), std::nullopt otherwise.
     virtual std::optional<Reading> poll(std::int64_t now_ms) = 0;
 };
 
 struct PublishPolicy {
-    std::int64_t period_ms{60'000};
-    bool on_change{false};
+    std::int64_t period_ms{60'000};  ///< Heartbeat: publish at least this often.
+    bool on_change{false};           ///< Also publish immediately when the value changes (binary sensors).
 };
 
+/// Base class handling ids, topic and publishing policy. Subclasses only implement `measure()`,
+/// which is exactly the part that differs between a simulated and a physical sensor.
 class SensorBase : public ISensor {
 public:
     SensorBase(std::string device_id, std::string topic, std::string unit, PublishPolicy policy);
@@ -36,6 +44,7 @@ public:
     std::optional<Reading> poll(std::int64_t now_ms) final;
 
 protected:
+    /// Reads the current value from the hardware (or from the simulation model).
     virtual Value measure(std::int64_t now_ms) = 0;
 
 private:

@@ -1,4 +1,7 @@
 #pragma once
+// Simulated sensors: they implement the portable core::ISensor interface but read their physical
+// quantity from the House model instead of from hardware. Swapping one of them for a real driver
+// does not change anything downstream (same topic, same payload).
 
 #include <cstdint>
 #include <string>
@@ -9,6 +12,7 @@
 
 namespace homemind::sim {
 
+/// Temperature probe (DHT22-like: ±0.1-0.2 °C noise, 0.1 °C resolution).
 class SimTemperatureSensor final : public core::SensorBase {
 public:
     struct Params {
@@ -35,6 +39,7 @@ private:
     core::GaussianNoise noise_;
 };
 
+/// PIR motion detector: publishes on every state change plus a periodic heartbeat.
 class SimMotionSensor final : public core::SensorBase {
 public:
     SimMotionSensor(std::string device_id, std::string topic, const RoomState& room,

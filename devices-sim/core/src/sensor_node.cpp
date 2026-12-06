@@ -9,6 +9,7 @@ std::size_t SensorNode::poll(std::int64_t now_ms) {
         if (!reading) {
             continue;
         }
+        // A real device without connectivity loses its QoS 0 readings too: no unbounded buffering.
         if (transport_.publish(sensor->topic(), to_json(*reading))) {
             ++stats_.published;
             ++sent;

@@ -10,7 +10,7 @@ from nicegui import ui
 from homemind_ui import theme
 from homemind_ui.mqtt_feed import FeedMessage, MqttFeed, TopicStats, parse_payload
 
-FEED_ROWS = 150
+FEED_ROWS = 150  # Rows displayed in the live table (the buffer keeps more).
 REFRESH_S = 0.5
 
 FEED_COLUMNS = [
@@ -40,6 +40,7 @@ _PAYLOAD_SLOT = r"""
 
 
 def matches_filter(topic: str, query: str) -> bool:
+    """MQTT wildcard filter (`home/+/temperature`, `home/kitchen/#`) or plain substring."""
     query = query.strip()
     if not query:
         return True
@@ -52,6 +53,7 @@ def matches_filter(topic: str, query: str) -> bool:
 
 
 def format_value(data: Any, raw: str) -> str:
+    """Short human-readable value for a payload: `21.4 °C`, `true`, or the raw text."""
     if isinstance(data, dict) and "value" in data:
         value = data["value"]
         if isinstance(value, bool):
@@ -139,6 +141,7 @@ def _throughput_chart() -> ui.echart:
 
 
 def build(feed: MqttFeed) -> None:
+    """Builds the tab content inside the current container."""
     buffer = feed.buffer
     state = {"paused": False, "filter": "", "last_seq": -1, "last_filter": None}
 

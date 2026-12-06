@@ -1,4 +1,5 @@
 # syntax=docker/dockerfile:1.7
+# Build context is the repository root because cmake/ is shared with the gateway.
 
 FROM ubuntu:24.04 AS build
 RUN apt-get update \
@@ -10,12 +11,15 @@ COPY CMakeLists.txt ./
 COPY cmake ./cmake
 COPY devices-sim ./devices-sim
 
+# The build tree (including FetchContent downloads) lives in a BuildKit cache: rebuilding after a
+# source change only recompiles our own files, not paho / spdlog / yaml-cpp / googletest.
 RUN --mount=type=cache,target=/build \
     cmake -S . -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release -DHOMEMIND_BUILD_TESTS=ON \
  && cmake --build /build --target devices-sim devices-sim-tests \
  && ctest --test-dir /build --output-on-failure \
  && install -D -m 0755 /build/devices-sim/devices-sim /out/devices-sim
 
+# Third-party libs are linked statically, so the runtime image needs no extra package.
 FROM ubuntu:24.04 AS runtime
 RUN useradd --system --uid 10001 --no-create-home homemind
 COPY --from=build /out/devices-sim /usr/local/bin/devices-sim

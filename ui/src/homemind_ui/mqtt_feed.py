@@ -16,10 +16,12 @@ log = logging.getLogger(__name__)
 
 @dataclass(frozen=True, slots=True)
 class FeedMessage:
-    seq: int
-    received_at: float
+    """One MQTT message as received by the UI."""
+
+    seq: int  # Monotonic sequence number, used for incremental UI updates.
+    received_at: float  # Unix time (s) of reception, real time.
     topic: str
-    payload: str
+    payload: str  # Raw payload decoded as UTF-8 (replacement chars if not text).
     retained: bool = False
     data: Any = None
 
@@ -44,6 +46,7 @@ class _Second:
 
 
 def parse_payload(raw: bytes) -> tuple[str, Any]:
+    """Decodes a payload; returns (text, parsed JSON or None)."""
     text = raw.decode("utf-8", errors="replace")
     try:
         return text, json.loads(text)
@@ -53,6 +56,8 @@ def parse_payload(raw: bytes) -> tuple[str, Any]:
 
 @dataclass
 class FeedBuffer:
+    """Thread-safe store of the most recent messages and live statistics."""
+
     capacity: int = 500
     history_seconds: int = 120
     clock: Callable[[], float] = time.time
@@ -94,10 +99,12 @@ class FeedBuffer:
         return msg
 
     def since(self, seq: int) -> list[FeedMessage]:
+        """Messages newer than `seq` (oldest first)."""
         with self._lock:
             return [m for m in self._messages if m.seq > seq]
 
     def latest(self, n: int) -> list[FeedMessage]:
+        """The `n` most recent messages (newest first)."""
         with self._lock:
             items = list(self._messages)[-n:] if n > 0 else []
         items.reverse()
@@ -111,6 +118,7 @@ class FeedBuffer:
             )
 
     def throughput(self, seconds: int = 60) -> list[tuple[int, int, int]]:
+        """(unix_second, messages, bytes) for each of the last `seconds` *completed* seconds, zero-filled."""
         current = int(self.clock())
         with self._lock:
             by_second = {s.second: s for s in self._seconds}
@@ -121,6 +129,7 @@ class FeedBuffer:
         return out
 
     def rate(self, window: int = 5) -> tuple[float, float]:
+        """Average (messages/s, bytes/s) over the last `window` completed seconds."""
         series = self.throughput(window)
         if not series:
             return 0.0, 0.0
@@ -133,6 +142,8 @@ class FeedBuffer:
 
 
 class MqttFeed:
+    """Background paho subscriber feeding a FeedBuffer; pages only read the buffer, so the UI never blocks."""
+
     def __init__(self, host: str, port: int, topics: tuple[str, ...], buffer: FeedBuffer | None = None) -> None:
         self.host = host
         self.port = port
@@ -155,6 +166,7 @@ class MqttFeed:
         return f"{self.host}:{self.port}"
 
     def start(self) -> None:
+        """Connects asynchronously; paho retries in its network thread until the broker is up."""
         log.info("connecting to MQTT broker %s", self.endpoint)
         self._client.connect_async(self.host, self.port, keepalive=30)
         self._client.loop_start()
@@ -163,6 +175,7 @@ class MqttFeed:
         self._client.disconnect()
         self._client.loop_stop()
 
+    # paho callbacks run in paho's network thread, not in the NiceGUI event loop.
     def _on_connect(self, client: mqtt.Client, _userdata: Any, _flags: Any, reason_code: Any, _props: Any) -> None:
         if reason_code.is_failure:
             self.last_error = str(reason_code)

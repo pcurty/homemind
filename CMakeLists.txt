@@ -15,6 +15,7 @@ option(HOMEMIND_BUILD_TESTS "Build the GoogleTest suites" ON)
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
 include(Dependencies)
 
+# Strict warnings for our own targets only (never for third-party code).
 add_library(homemind_warnings INTERFACE)
 if(MSVC)
   target_compile_options(homemind_warnings INTERFACE /W4 /permissive-)

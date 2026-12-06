@@ -1,3 +1,5 @@
+# homemind_core must stay std-only: it is the part meant to run on a real ESP32.
+
 add_library(homemind_core STATIC
   core/src/reading.cpp
   core/src/isensor.cpp

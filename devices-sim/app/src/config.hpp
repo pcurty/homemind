@@ -19,15 +19,15 @@ struct MqttConfig {
 };
 
 struct SimulationConfig {
-    double speed{60.0};
-    std::uint32_t seed{42};
-    double physics_step_s{10.0};
-    int tick_ms{100};
-    double utc_offset_h{1.0};
+    double speed{60.0};          ///< Simulated seconds per real second.
+    std::uint32_t seed{42};      ///< Seed of every random process -> reproducible runs.
+    double physics_step_s{10.0};  ///< Simulated seconds.
+    int tick_ms{100};             ///< Real time, not simulated.
+    double utc_offset_h{1.0};     ///< Local time of the house (Lyon, winter).
 };
 
 struct SensorConfig {
-    std::string type;
+    std::string type;  ///< "temperature" | "motion"
     double period_s{60.0};
     double noise_std{0.1};
     double resolution{0.1};
@@ -47,8 +47,10 @@ struct AppConfig {
     std::vector<RoomEntry> rooms;
 };
 
+/// Parses `path`. Throws std::runtime_error with a readable message on invalid configuration.
 AppConfig load_config(const std::string& path);
 
+/// Applies MQTT_HOST, MQTT_PORT, SIM_SPEED and SIM_SEED so docker-compose can override the YAML.
 void apply_env_overrides(AppConfig& config);
 
 }

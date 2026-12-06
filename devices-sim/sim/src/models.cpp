@@ -29,6 +29,7 @@ double thermal_step(double temperature_c, double outdoor_c, bool heater_on, doub
         return temperature_c;
     }
     const double gain = (heater_on ? params.heat_rate_c_per_h : 0.0) + extra_gain_c_per_h;
+    // Equilibrium temperature for constant inputs, then exponential relaxation toward it.
     const double equilibrium = outdoor_c + params.tau_h * gain;
     const double decay = std::exp(-(dt_s / 3600.0) / params.tau_h);
     return equilibrium + (temperature_c - equilibrium) * decay;

@@ -7,6 +7,8 @@ namespace homemind::core {
 
 namespace {
 
+// Days since 1970-01-01 -> civil date (proleptic Gregorian).
+// Algorithm from Howard Hinnant, "chrono-Compatible Low-Level Date Algorithms" (public domain).
 struct CivilDate {
     std::int64_t year;
     unsigned month;
@@ -16,16 +18,17 @@ struct CivilDate {
 CivilDate civil_from_days(std::int64_t days) {
     days += 719468;
     const std::int64_t era = (days >= 0 ? days : days - 146096) / 146097;
-    const auto doe = static_cast<unsigned>(days - era * 146097);
-    const unsigned yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    const auto doe = static_cast<unsigned>(days - era * 146097);                // [0, 146096]
+    const unsigned yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;  // [0, 399]
     const std::int64_t y = static_cast<std::int64_t>(yoe) + era * 400;
-    const unsigned doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    const unsigned mp = (5 * doy + 2) / 153;
-    const unsigned d = doy - (153 * mp + 2) / 5 + 1;
-    const unsigned m = mp < 10 ? mp + 3 : mp - 9;
+    const unsigned doy = doe - (365 * yoe + yoe / 4 - yoe / 100);  // [0, 365]
+    const unsigned mp = (5 * doy + 2) / 153;                       // [0, 11]
+    const unsigned d = doy - (153 * mp + 2) / 5 + 1;               // [1, 31]
+    const unsigned m = mp < 10 ? mp + 3 : mp - 9;                  // [1, 12]
     return {m <= 2 ? y + 1 : y, m, d};
 }
 
+// Floor division for possibly negative timestamps.
 std::int64_t floor_div(std::int64_t a, std::int64_t b) {
     std::int64_t q = a / b;
     if ((a % b != 0) && ((a < 0) != (b < 0))) {
@@ -38,6 +41,9 @@ std::string format_number(double value) {
     if (!std::isfinite(value)) {
         return "null";
     }
+    // %.10g gives the shortest natural representation for already-quantized sensor values
+    // (21.37 -> "21.37") without trailing zeros, and never uses locale-dependent separators
+    // for the "C" locale used by embedded runtimes.
     char buf[32];
     std::snprintf(buf, sizeof(buf), "%.10g", value);
     return buf;
@@ -78,7 +84,7 @@ std::string json_escape(std::string_view text) {
                     std::snprintf(buf, sizeof(buf), "\\u%04x", static_cast<unsigned>(c));
                     out += buf;
                 } else {
-                    out += c;
+                    out += c;  // UTF-8 bytes (e.g. "°") pass through unchanged.
                 }
         }
     }

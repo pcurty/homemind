@@ -41,6 +41,7 @@ bool MqttTransport::connect(const std::function<bool()>& keep_trying, std::chron
         } catch (const mqtt::exception& e) {
             spdlog::warn("MQTT connect failed: {} — retrying in {}s", e.what(), retry.count());
         }
+        // Sleep in small slices so that a shutdown request is honoured quickly.
         const auto until = std::chrono::steady_clock::now() + retry;
         while (keep_trying() && std::chrono::steady_clock::now() < until) {
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -54,6 +55,7 @@ void MqttTransport::disconnect() {
         return;
     }
     try {
+        // Graceful shutdown: the LWT is not sent on a clean disconnect, so announce it ourselves.
         client_.publish(status_topic_, "offline", 1, true)->wait_for(std::chrono::seconds(2));
         client_.disconnect()->wait_for(std::chrono::seconds(2));
     } catch (const mqtt::exception& e) {

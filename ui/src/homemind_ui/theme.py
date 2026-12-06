@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from nicegui import ui
 
+# Palette (kept in one place so charts and CSS stay consistent).
 BG = "#0b1020"
 SURFACE = "#121a2e"
 SURFACE_2 = "#18223a"
@@ -14,6 +15,7 @@ POSITIVE = "#34d399"
 WARNING = "#fbbf24"
 NEGATIVE = "#f87171"
 
+# Colour of a topic family in the live feed (by last topic segment or simulator prefix).
 TOPIC_KINDS = {
     "temperature": "#fb923c",
     "humidity": "#22d3ee",
@@ -75,6 +77,7 @@ _TOPIC_CSS = "\n".join(f".hm-topic.k-{kind} {{ color: {color}; }}" for kind, col
 
 
 def apply_theme() -> None:
+    """Must be called inside a page builder."""
     ui.dark_mode(True)
     ui.colors(
         primary=PRIMARY,
@@ -95,6 +98,7 @@ def apply_theme() -> None:
 
 
 def topic_kind(topic: str) -> str:
+    """Classifies a topic for colouring: sensor type, simulator or ground truth."""
     parts = topic.split("/")
     if len(parts) > 1 and parts[1] == "_sim":
         return "sim"

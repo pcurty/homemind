@@ -1,3 +1,4 @@
+# Variables come from .env (copy .env.example); every one has a sensible default.
 name: homemind
 
 services:
@@ -5,7 +6,7 @@ services:
     image: eclipse-mosquitto:2
     restart: unless-stopped
     ports:
-      - "${MQTT_PORT:-1883}:1883"
+      - "${MQTT_PORT:-1883}:1883"   # MQTT (e.g. MQTT Explorer, mosquitto_sub, a real ESP32)
       - "${MQTT_WS_PORT:-9001}:9001"
     volumes:
       - ./infra/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro

@@ -1,4 +1,15 @@
 #pragma once
+// Lumped thermal model of a room ("1R1C" model) and an on/off thermostat with hysteresis.
+//
+//   dT/dt = (T_out - T) / tau  +  heater_on * heat_rate  +  extra_gain
+//
+//   tau         [h]     thermal time constant (insulation x thermal mass): how fast the room drifts
+//                       toward the outdoor temperature when nothing heats it.
+//   heat_rate   [°C/h]  temperature rise provided by the radiator at full power.
+//   extra_gain  [°C/h]  other heat sources (people, cooking...) — used from phase 2.
+//
+// With constant inputs over a step the ODE has an exact solution, so we integrate it exactly:
+// stable for any step size, which matters at x600 time acceleration.
 
 namespace homemind::sim {
 
@@ -7,6 +18,7 @@ public:
     Thermostat(double setpoint_c, double hysteresis_c)
         : setpoint_c_(setpoint_c), hysteresis_c_(hysteresis_c) {}
 
+    /// Heats when T <= setpoint - h/2, stops when T >= setpoint + h/2, keeps its state in between.
     bool update(double temperature_c);
 
     void set_setpoint(double setpoint_c) { setpoint_c_ = setpoint_c; }
