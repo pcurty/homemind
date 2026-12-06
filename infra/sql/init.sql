@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS alerts (
   room       text,
   sensor     text,
   start_ts   timestamptz NOT NULL,
+  detected_ts timestamptz,
   end_ts     timestamptz,
   score      double precision,
   message    text,
