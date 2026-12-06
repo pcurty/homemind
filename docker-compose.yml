@@ -65,6 +65,19 @@ services:
       timescaledb:
         condition: service_healthy
 
+  ai:
+    build: ./ai
+    restart: unless-stopped
+    environment:
+      MQTT_HOST: mosquitto
+      MQTT_PORT: 1883
+      DATABASE_URL: *db-url
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+      timescaledb:
+        condition: service_healthy
+
   ui:
     build: ./ui
     restart: unless-stopped
