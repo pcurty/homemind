@@ -42,7 +42,14 @@ FetchContent_Declare(paho-mqtt-cpp
   GIT_SHALLOW TRUE
   GIT_SUBMODULES externals/paho.mqtt.c)
 
-FetchContent_MakeAvailable(spdlog yaml-cpp paho-mqtt-cpp)
+FetchContent_Declare(nlohmann_json
+  URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
+  DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+
+FetchContent_MakeAvailable(spdlog yaml-cpp paho-mqtt-cpp nlohmann_json)
+
+# libcurl comes from the system (HTTPS needs the distribution's TLS stack and CA bundle anyway).
+find_package(CURL REQUIRED)
 
 if(HOMEMIND_BUILD_TESTS)
   set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
