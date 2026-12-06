@@ -1,4 +1,4 @@
-# Environment variables MQTT_HOST, MQTT_PORT, SIM_SPEED and SIM_SEED override the values below.
+# Environment variables MQTT_HOST, MQTT_PORT, SIM_SPEED, SIM_SEED and SIM_START override the values below.
 
 mqtt:
   host: localhost
@@ -11,61 +11,107 @@ simulation:
   seed: 42             # same seed + same config => same simulated story
   physics_step_s: 10   # integration step of the physical models (simulated seconds)
   tick_ms: 100         # real time, not simulated
-  utc_offset_h: 1      # Lyon, winter time
+  start: now           # or ISO-8601 UTC, e.g. 2026-12-07T05:30:00Z
 
-# Synthetic outdoor temperature (phase 2: real weather from Open-Meteo, this curve as fallback).
-outdoor:
-  mean_c: 6.0
-  amplitude_c: 4.0
-  peak_hour: 15
+timezone:
+  base_offset_h: 1     # Lyon: CET, plus EU daylight saving time
+  eu_dst: true
+
+weather:
+  enabled: true        # real weather from Open-Meteo (no API key); synthetic curve when offline
+  latitude: 45.76
+  longitude: 4.84
+  refresh_min: 60
+  fallback: { mean_c: 6.0, amplitude_c: 4.0, peak_hour: 15, mean_rh: 80, amplitude_rh: 12 }
+
+house:
+  standby_w: 75
+  lights_w: 60
+  tv_w: 90
+  oven_probability: 0.5
+
+routine:
+  daily_shift_min: 30
+  boundary_jitter_min: 6
+  unexpected_outing_prob: 0.25
+  weekend_outing_prob: 0.6
 
 occupant:
-  night_start_h: 23
-  night_end_h: 7
-  mean_dwell_min: 25
   pir_hold_s: 60
+  trips_per_hour: 1.2
 
-# Thermal parameters:
-#   tau_h              time constant toward outdoor temperature (higher = better insulated)
-#   heat_rate_c_per_h  warming rate of the radiator at full power
-#   setpoint_c / hysteresis_c  thermostat
+# Thermal model per room (see sim/include/homemind/sim/physics.hpp):
+#   tau_h / tau_window_h   time constant toward outdoor temperature, windows closed / open [h]
+#   c_per_kwh              warming rate per kW of heat input [°C/h per kW]
+#   heater_kw              electric radiator power; comfort_c / night_c / away_c are thermostat setpoints
+#   tau_vent_h             air renewal time constant (humidity) [h]
 rooms:
   - id: living_room
     name: Living room
+    role: living
     device_id: esp32-living-room-01
+    volume_m3: 75
     initial_temp_c: 20.0
     tau_h: 14
-    heat_rate_c_per_h: 2.5
-    setpoint_c: 20.5
-    hysteresis_c: 0.6
-    presence_weight: 3
-    sensors:
-      - { type: temperature, period_s: 60, noise_std: 0.08, resolution: 0.1 }
-      - { type: motion, period_s: 300 }
+    tau_window_h: 1.5
+    c_per_kwh: 1.25
+    heater_kw: 2.0
+    comfort_c: 20.5
+    night_c: 17.0
+    away_c: 16.0
+    sensors: [temperature, humidity, motion, heater]
 
   - id: kitchen
     name: Kitchen
+    role: kitchen
     device_id: esp32-kitchen-01
+    volume_m3: 30
     initial_temp_c: 19.5
     tau_h: 10
-    heat_rate_c_per_h: 2.8
-    setpoint_c: 19.5
-    hysteresis_c: 0.6
-    presence_weight: 2
-    sensors:
-      - { type: temperature, period_s: 60, noise_std: 0.1, resolution: 0.1 }
-      - { type: motion, period_s: 300 }
+    tau_window_h: 1.2
+    c_per_kwh: 1.9
+    heater_kw: 1.5
+    comfort_c: 19.5
+    night_c: 17.0
+    away_c: 16.0
+    sensors: [temperature, humidity, motion, heater]
 
   - id: bedroom
     name: Bedroom
+    role: bedroom
     device_id: esp32-bedroom-01
+    volume_m3: 35
     initial_temp_c: 18.5
     tau_h: 12
-    heat_rate_c_per_h: 2.2
-    setpoint_c: 18.0
-    hysteresis_c: 0.6
-    presence_weight: 1
-    bedroom: true
-    sensors:
-      - { type: temperature, period_s: 60, noise_std: 0.08, resolution: 0.1 }
-      - { type: motion, period_s: 300 }
+    tau_window_h: 1.3
+    c_per_kwh: 2.2
+    heater_kw: 1.0
+    comfort_c: 19.0
+    night_c: 17.5
+    away_c: 16.0
+    sensors: [temperature, humidity, motion, heater]
+
+  - id: entrance
+    name: Entrance
+    role: entrance
+    device_id: esp32-entrance-01
+    volume_m3: 15
+    initial_temp_c: 17.0
+    tau_h: 6
+    tau_window_h: 1.0
+    c_per_kwh: 4.0
+    heater_kw: 0.75
+    comfort_c: 17.0
+    night_c: 16.0
+    away_c: 15.0
+    sensors: [temperature, motion, door, alarm]
+
+outdoor:
+  device_id: esp32-outdoor-01
+  sensors:
+    - { type: temperature, noise_std: 0.15 }
+    - humidity
+
+meter:
+  device_id: esp32-linky-01    # ESP32 reading the Linky smart meter TIC output
+  sensors: [power]

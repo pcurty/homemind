@@ -4,6 +4,7 @@
 FROM ubuntu:24.04 AS build
 RUN apt-get update \
  && apt-get install -y --no-install-recommends build-essential cmake ninja-build git ca-certificates \
+      libcurl4-openssl-dev \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src
@@ -19,8 +20,11 @@ RUN --mount=type=cache,target=/build \
  && ctest --test-dir /build --output-on-failure \
  && install -D -m 0755 /build/devices-sim/devices-sim /out/devices-sim
 
-# Third-party libs are linked statically, so the runtime image needs no extra package.
+# Third-party libs are linked statically; only libcurl (system TLS stack and CA bundle) is dynamic.
 FROM ubuntu:24.04 AS runtime
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libcurl4t64 ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --uid 10001 --no-create-home homemind
 COPY --from=build /out/devices-sim /usr/local/bin/devices-sim
 COPY devices-sim/config/config.yaml /etc/homemind/config.yaml

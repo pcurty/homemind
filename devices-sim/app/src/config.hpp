@@ -19,22 +19,30 @@ struct MqttConfig {
 };
 
 struct SimulationConfig {
-    double speed{60.0};          ///< Simulated seconds per real second.
-    std::uint32_t seed{42};      ///< Seed of every random process -> reproducible runs.
+    double speed{60.0};           ///< Simulated seconds per real second.
+    std::uint32_t seed{42};       ///< Seed of every random process -> reproducible runs.
     double physics_step_s{10.0};  ///< Simulated seconds.
     int tick_ms{100};             ///< Real time, not simulated.
-    double utc_offset_h{1.0};     ///< Local time of the house (Lyon, winter).
+    std::string start{"now"};     ///< "now" or ISO-8601 UTC, e.g. "2026-12-07T05:30:00Z".
+};
+
+struct WeatherConfig {
+    bool enabled{true};
+    double latitude{45.76};  ///< Lyon.
+    double longitude{4.84};
+    double refresh_min{60.0};  ///< Real minutes between two Open-Meteo requests.
 };
 
 struct SensorConfig {
-    std::string type;  ///< "temperature" | "motion"
+    std::string type;  ///< temperature | humidity | motion | heater | door | alarm | power
     double period_s{60.0};
-    double noise_std{0.1};
-    double resolution{0.1};
+    double noise_std{0.0};
+    double resolution{0.0};
 };
 
-struct RoomEntry {
-    sim::RoomConfig room;
+/// One simulated ESP32: where it is (a room id, "outdoor" or "meter") and what it measures.
+struct DeviceEntry {
+    std::string location;
     std::string device_id;
     std::vector<SensorConfig> sensors;
 };
@@ -42,15 +50,20 @@ struct RoomEntry {
 struct AppConfig {
     MqttConfig mqtt;
     SimulationConfig simulation;
-    sim::SyntheticOutdoor::Params outdoor;
-    sim::OccupantConfig occupant;
-    std::vector<RoomEntry> rooms;
+    WeatherConfig weather;
+    sim::SyntheticOutdoor::Params fallback_weather;
+    sim::HouseConfig house;
+    std::vector<sim::RoomConfig> rooms;
+    std::vector<DeviceEntry> devices;
 };
 
-/// Parses `path`. Throws std::runtime_error with a readable message on invalid configuration.
+/// Throws std::runtime_error with a readable message on invalid configuration.
 AppConfig load_config(const std::string& path);
 
-/// Applies MQTT_HOST, MQTT_PORT, SIM_SPEED and SIM_SEED so docker-compose can override the YAML.
+/// Applies MQTT_HOST, MQTT_PORT, SIM_SPEED, SIM_SEED and SIM_START so docker-compose can override the YAML.
 void apply_env_overrides(AppConfig& config);
+
+/// Parses "now" (returns `now_ms`) or "YYYY-MM-DDTHH:MM:SSZ".
+[[nodiscard]] std::int64_t parse_start_time(const std::string& text, std::int64_t now_ms);
 
 }
