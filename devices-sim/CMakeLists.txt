@@ -4,7 +4,8 @@ add_library(homemind_sim STATIC
   sim/src/physics.cpp
   sim/src/routine.cpp
   sim/src/appliances.cpp
-  sim/src/house.cpp)
+  sim/src/house.cpp
+  sim/src/anomalies.cpp)
 target_include_directories(homemind_sim PUBLIC sim/include)
 target_link_libraries(homemind_sim PUBLIC homemind_core PRIVATE homemind_warnings)
 
@@ -30,7 +31,8 @@ if(HOMEMIND_BUILD_TESTS)
     tests/test_time_and_weather.cpp
     tests/test_routine.cpp
     tests/test_house.cpp
-    tests/test_config.cpp)
+    tests/test_config.cpp
+    tests/test_anomalies.cpp)
   target_link_libraries(devices-sim-tests PRIVATE devices_sim_app homemind_warnings GTest::gtest_main)
   target_compile_definitions(devices-sim-tests PRIVATE HOMEMIND_CONFIG_DIR="${CMAKE_CURRENT_SOURCE_DIR}/config")
   include(GoogleTest)
