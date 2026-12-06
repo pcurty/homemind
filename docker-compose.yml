@@ -1,0 +1,45 @@
+# HomeMind — `docker compose up --build` starts the whole stack.
+# Variables come from .env (copy .env.example); every one has a sensible default.
+name: homemind
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    ports:
+      - "${MQTT_PORT:-1883}:1883"   # MQTT (e.g. MQTT Explorer, mosquitto_sub, a real ESP32)
+      - "${MQTT_WS_PORT:-9001}:9001" # MQTT over WebSockets
+    volumes:
+      - ./infra/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_pub -h localhost -t homemind/healthcheck -m ok || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  devices-sim:
+    build:
+      context: .
+      dockerfile: devices-sim/Dockerfile
+    restart: unless-stopped
+    environment:
+      MQTT_HOST: mosquitto
+      MQTT_PORT: 1883
+      SIM_SPEED: ${SIM_SPEED:-60}
+      SIM_SEED: ${SIM_SEED:-42}
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+
+  ui:
+    build: ./ui
+    restart: unless-stopped
+    environment:
+      MQTT_HOST: mosquitto
+      MQTT_PORT: 1883
+      UI_PORT: 8080
+    ports:
+      - "${UI_PORT:-8080}:8080"
+    depends_on:
+      mosquitto:
+        condition: service_healthy

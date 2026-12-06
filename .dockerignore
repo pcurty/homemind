@@ -1,0 +1,12 @@
+# Root build context is used by the C++ images: send only what they need.
+.git
+build
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+ui
+ai
+docs
+demo
+.env
