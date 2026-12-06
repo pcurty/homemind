@@ -1,6 +1,8 @@
 # Variables come from .env (copy .env.example); every one has a sensible default.
 name: homemind
 
+x-db-url: &db-url postgresql://homemind:${POSTGRES_PASSWORD:-homemind}@timescaledb:5432/homemind
+
 services:
   mosquitto:
     image: eclipse-mosquitto:2
@@ -16,6 +18,24 @@ services:
       timeout: 3s
       retries: 10
 
+  timescaledb:
+    image: timescale/timescaledb:latest-pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: homemind
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-homemind}
+      POSTGRES_DB: homemind
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - ./infra/sql:/docker-entrypoint-initdb.d:ro   # schema, applied on the first start only
+      - timescale-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U homemind -d homemind"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   devices-sim:
     build:
       context: .
@@ -30,6 +50,21 @@ services:
       mosquitto:
         condition: service_healthy
 
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    restart: unless-stopped
+    environment:
+      MQTT_HOST: mosquitto
+      MQTT_PORT: 1883
+      DATABASE_URL: *db-url
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+      timescaledb:
+        condition: service_healthy
+
   ui:
     build: ./ui
     restart: unless-stopped
@@ -37,8 +72,14 @@ services:
       MQTT_HOST: mosquitto
       MQTT_PORT: 1883
       UI_PORT: 8080
+      DATABASE_URL: *db-url
     ports:
       - "${UI_PORT:-8080}:8080"
     depends_on:
       mosquitto:
         condition: service_healthy
+      timescaledb:
+        condition: service_healthy
+
+volumes:
+  timescale-data:
