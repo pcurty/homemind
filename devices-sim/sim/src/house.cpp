@@ -135,6 +135,14 @@ void House::start_intrusion(std::int64_t now_ms, std::int64_t duration_ms) {
     }
 }
 
+void House::stop_intrusion(std::int64_t now_ms) {
+    intruder_.pending = false;
+    if (intruder_.active && !intruder_.leaving) {
+        intruder_.until_ms = now_ms;
+    }
+    forced_outing_until_ms_ = std::min(forced_outing_until_ms_, now_ms);
+}
+
 void House::step(std::int64_t now_ms, double dt_s) {
     now_ms_ = now_ms;
     const LocalTime local = to_local(now_ms, config_.tz);

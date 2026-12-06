@@ -101,6 +101,8 @@ public:
     /// Burglary during an absence. If somebody is home, they first go out for an unplanned errand.
     void start_intrusion(std::int64_t now_ms, std::int64_t duration_ms);
     void force_outing(std::int64_t now_ms, std::int64_t duration_ms);
+    /// Cancels a pending burglary or makes the intruder leave now; the occupant comes back on schedule.
+    void stop_intrusion(std::int64_t now_ms);
 
     [[nodiscard]] const std::vector<RoomState>& rooms() const { return rooms_; }
     [[nodiscard]] const RoomState& room(std::size_t index) const { return rooms_.at(index); }
