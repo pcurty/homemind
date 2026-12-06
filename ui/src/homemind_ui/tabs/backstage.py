@@ -60,7 +60,8 @@ _CSS = """
 .hm-node.up { border-color: #34d39980; box-shadow: 0 0 0 1px #34d39922 inset; }
 .hm-node.down { opacity: .5; border-style: dashed; }
 .hm-node-title { font-weight: 650; font-size: .95rem; }
-.hm-tech { display: inline-block; width: fit-content; font-size: .66rem; padding: 1px 7px; border-radius: 999px; border: 1px solid currentColor; }
+.hm-tech { display: inline-block; width: fit-content; font-size: .66rem; padding: 1px 7px; border-radius: 999px;
+  border: 1px solid currentColor; }
 .hm-tech.cpp { color: #fb923c; } .hm-tech.py { color: #38bdf8; } .hm-tech.infra { color: #a5b4cf; }
 .hm-node-line { font-family: 'JetBrains Mono', monospace; font-size: .74rem; color: #a5b4cf; }
 .hm-edge { flex: 1 1 70px; min-width: 70px; display: flex; flex-direction: column; justify-content: center;
