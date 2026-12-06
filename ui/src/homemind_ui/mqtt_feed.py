@@ -15,6 +15,9 @@ import paho.mqtt.client as mqtt
 log = logging.getLogger(__name__)
 
 HISTORY_POINTS = 240
+# Topics whose every message matters (not just the last one): kept in their own bounded logs.
+EVENT_TOPICS = ("home/_truth/events", "home/_sim/ack", "home/_ai/alerts")
+EVENT_LOG_SIZE = 300
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,10 +98,12 @@ class FeedBuffer:
     total_messages: int = field(init=False, default=0)
     total_bytes: int = field(init=False, default=0)
     latest_sim_ms: int | None = field(init=False, default=None)
+    _events: dict[str, deque[FeedMessage]] = field(init=False)
 
     def __post_init__(self) -> None:
         self._messages = deque(maxlen=self.capacity)
         self._seconds = deque(maxlen=self.history_seconds + 1)
+        self._events = {topic: deque(maxlen=EVENT_LOG_SIZE) for topic in EVENT_TOPICS}
 
     def add(self, topic: str, raw: bytes, retained: bool = False) -> FeedMessage:
         text, data = parse_payload(raw)
@@ -108,6 +113,8 @@ class FeedBuffer:
             self._seq += 1
             msg = FeedMessage(self._seq, now, topic, text, retained, data)
             self._messages.append(msg)
+            if topic in self._events:
+                self._events[topic].append(msg)
             self.total_messages += 1
             self.total_bytes += len(raw)
 
@@ -160,6 +167,12 @@ class FeedBuffer:
         with self._lock:
             stats = self._topics.get(topic)
             return [] if stats is None else list(stats.history)
+
+    def events(self, topic: str, since_seq: int = 0) -> list[FeedMessage]:
+        """Logged messages of an event topic newer than `since_seq`, oldest first."""
+        with self._lock:
+            log_ = self._events.get(topic)
+            return [] if log_ is None else [m for m in log_ if m.seq > since_seq]
 
     def sim_speed(self) -> float | None:
         """Observed simulated seconds per real second, from the readings' timestamps."""

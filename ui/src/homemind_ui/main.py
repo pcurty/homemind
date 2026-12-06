@@ -48,7 +48,7 @@ def build_root(feed: MqttFeed, db: Database) -> None:
         with ui.tab_panel("data").classes("p-6 gap-4"):
             data.build(db)
         with ui.tab_panel("backstage").classes("p-6 gap-4"):
-            backstage.build(feed)
+            backstage.build(feed, db)
         with ui.tab_panel("ai").classes("p-6"):
             placeholder.build(
                 "notifications_active",

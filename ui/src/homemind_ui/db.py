@@ -67,6 +67,7 @@ class Database:
         self.url = url
         self.pool = AsyncConnectionPool(url, min_size=1, max_size=4, open=False, kwargs={"autocommit": True})
         self.last_error: str | None = None
+        self._approximate: bool | None = None
 
     async def open(self) -> None:
         await self.pool.open(wait=False)
@@ -91,6 +92,16 @@ class Database:
         """Latest simulated instant known to the database (from the series catalogue, not a table scan)."""
         rows = await self.fetch("SELECT max(last_seen) AS t FROM sensors")
         return rows[0]["t"] if rows else None
+
+    async def row_count(self) -> int | None:
+        """Rows in `readings`: TimescaleDB's fast estimate on a hypertable, an exact count otherwise."""
+        if self._approximate is not False:
+            rows = await self.fetch("SELECT approximate_row_count('readings') AS n")
+            self._approximate = rows is not None
+            if rows is not None:
+                return int(rows[0]["n"])
+        rows = await self.fetch("SELECT count(*) AS n FROM readings")
+        return int(rows[0]["n"]) if rows else None
 
     async def catalog(self) -> list[dict[str, Any]]:
         return await self.fetch("SELECT room, sensor, unit, device_id, last_seen FROM sensors ORDER BY 1, 2") or []

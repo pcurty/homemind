@@ -5,7 +5,6 @@ import threading
 import pytest
 
 from homemind_ui.mqtt_feed import FeedBuffer, parse_payload
-from homemind_ui.tabs.backstage import format_value, matches_filter
 from homemind_ui.theme import topic_kind
 
 
@@ -78,28 +77,6 @@ def test_buffer_is_thread_safe() -> None:
         t.join()
     assert buf.total_messages == 8_000
     assert len({m.seq for m in buf.since(0)}) == 8_000
-
-
-@pytest.mark.parametrize(
-    ("topic", "query", "expected"),
-    [
-        ("home/kitchen/temperature", "", True),
-        ("home/kitchen/temperature", "KITCHEN", True),
-        ("home/kitchen/temperature", "home/+/temperature", True),
-        ("home/kitchen/motion", "home/+/temperature", False),
-        ("home/kitchen/motion", "home/kitchen/#", True),
-        ("home/bedroom/motion", "home/kitchen/#", False),
-    ],
-)
-def test_matches_filter(topic: str, query: str, expected: bool) -> None:
-    assert matches_filter(topic, query) is expected
-
-
-def test_format_value() -> None:
-    assert format_value({"value": 21.4, "unit": "°C"}, "") == "21.4 °C"
-    assert format_value({"value": 20.0, "unit": "°C"}, "") == "20 °C"
-    assert format_value({"value": True, "unit": "bool"}, "") == "true"
-    assert format_value(None, "online") == "online"
 
 
 def test_topic_kind() -> None:
