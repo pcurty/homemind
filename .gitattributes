@@ -1,0 +1,5 @@
+# Repository lives on a Windows filesystem but everything runs in Linux containers: force LF.
+* text=auto eol=lf
+*.png binary
+*.gif binary
+*.mp4 binary

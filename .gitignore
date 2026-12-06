@@ -1,0 +1,22 @@
+# Secrets
+.env
+
+# C++ build trees
+build/
+cmake-build-*/
+compile_commands.json
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
