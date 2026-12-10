@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  cpp:
+    name: C++ (build + GoogleTest)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: System dependencies
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build libcurl4-openssl-dev libpq-dev
+      # FetchContent sources and builds (paho, spdlog, yaml-cpp, libpqxx, googletest) only change with the pins.
+      - uses: actions/cache@v6
+        with:
+          path: build/_deps
+          key: cpp-deps-${{ runner.os }}-${{ hashFiles('cmake/Dependencies.cmake') }}
+      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+
+  python:
+    name: Python ${{ matrix.project }} (ruff + pytest)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [ai, ui]
+    services:
+      # Plain PostgreSQL: the schema also works without TimescaleDB, and it enables the integration tests.
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: homemind
+          POSTGRES_PASSWORD: homemind
+          POSTGRES_DB: homemind
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U homemind"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      HOMEMIND_TEST_DATABASE_URL: postgresql://homemind:homemind@localhost:5432/homemind
+    defaults:
+      run:
+        working-directory: ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Database schema
+        run: psql "$HOMEMIND_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../infra/sql/init.sql
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest -q
+
+  docker:
+    name: Docker images
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: cp .env.example .env
+      - run: docker compose config --quiet
+      - run: docker compose build
