@@ -12,7 +12,8 @@ COPY cmake ./cmake
 COPY devices-sim/core ./devices-sim/core
 COPY gateway ./gateway
 
-RUN --mount=type=cache,target=/build \
+# Own cache id: Compose builds images in parallel and a /build shared with devices-sim gets corrupted.
+RUN --mount=type=cache,id=homemind-gateway-build,sharing=locked,target=/build \
     cmake -S . -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release -DHOMEMIND_BUILD_TESTS=ON \
           -DHOMEMIND_BUILD_SIM=OFF -DHOMEMIND_BUILD_GATEWAY=ON \
  && cmake --build /build --target gateway gateway-tests \

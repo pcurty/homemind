@@ -14,7 +14,8 @@ COPY devices-sim ./devices-sim
 
 # The build tree (including FetchContent downloads) lives in a BuildKit cache: rebuilding after a
 # source change only recompiles our own files, not paho / spdlog / yaml-cpp / googletest.
-RUN --mount=type=cache,target=/build \
+# Each image needs its own cache id: Compose builds them in parallel and a shared /build gets corrupted.
+RUN --mount=type=cache,id=homemind-devices-sim-build,sharing=locked,target=/build \
     cmake -S . -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release -DHOMEMIND_BUILD_TESTS=ON \
           -DHOMEMIND_BUILD_SIM=ON -DHOMEMIND_BUILD_GATEWAY=OFF \
  && cmake --build /build --target devices-sim devices-sim-tests \
