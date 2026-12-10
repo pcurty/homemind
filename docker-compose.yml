@@ -72,6 +72,11 @@ services:
       MQTT_HOST: mosquitto
       MQTT_PORT: 1883
       DATABASE_URL: *db-url
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5-coder:7b}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # reach Ollama on the host, also on Linux Docker engines
     depends_on:
       mosquitto:
         condition: service_healthy
