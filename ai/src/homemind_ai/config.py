@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from dotenv import load_dotenv
+
+from homemind_ai.assistant.llm import LlmConfig
 
 
 def _load_dotenv() -> None:
@@ -23,6 +25,7 @@ class Settings:
     history_h: float = 72.0  # Simulated hours of history reloaded from the database at startup.
     eval_every_s: float = 15.0
     eval_window_h: float = 24.0 * 7
+    llm: LlmConfig = field(default_factory=LlmConfig)
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -35,4 +38,10 @@ class Settings:
             history_h=float(os.getenv("AI_HISTORY_H", str(cls.history_h))),
             eval_every_s=float(os.getenv("AI_EVAL_EVERY_S", str(cls.eval_every_s))),
             eval_window_h=float(os.getenv("AI_EVAL_WINDOW_H", str(cls.eval_window_h))),
+            llm=LlmConfig(
+                base_url=os.getenv("LLM_BASE_URL", LlmConfig.base_url),
+                model=os.getenv("LLM_MODEL", LlmConfig.model),
+                api_key=os.getenv("LLM_API_KEY", ""),
+                timeout_s=float(os.getenv("LLM_TIMEOUT_S", str(LlmConfig.timeout_s))),
+            ),
         )

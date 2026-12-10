@@ -43,6 +43,10 @@ class AiDatabase:
             self._conn = None
             return None
 
+    def query(self, sql: str, params: dict[str, Any] | None = None) -> list[dict[str, Any]] | None:
+        """Read-only query for the assistant tools; None when the database is unavailable."""
+        return self._execute(sql, params, fetch=True)
+
     def load_history(self, hours: float) -> list[dict[str, Any]]:
         """Recent readings (simulated time), so that the model can be trained right after a restart."""
         sql = (

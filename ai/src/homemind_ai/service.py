@@ -2,6 +2,7 @@
 
 Published topics: home/_ai/alerts (events), home/_ai/alerts/open (retained list), home/_ai/scores,
 home/_ai/stats, home/_ai/metrics (retained), home/_ai/status (retained, LWT).
+Chat assistant: questions on home/_assistant/ask, tool calls and answers on home/_assistant/events.
 """
 
 from __future__ import annotations
@@ -11,11 +12,15 @@ import logging
 import signal
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import paho.mqtt.client as mqtt
 
 from homemind_ai.alerts import Alert, AlertManager
+from homemind_ai.assistant.agent import Assistant, ToolTrace
+from homemind_ai.assistant.llm import ChatClient, LlmError
+from homemind_ai.assistant.tools import HomeTools
 from homemind_ai.config import Settings
 from homemind_ai.db import AiDatabase
 from homemind_ai.detectors import run_rules
@@ -62,12 +67,20 @@ class Service:
         self.alerts_total = 0
         self.last_metrics: dict[str, Any] | None = None
         self._dangling_closed = False
+        self.latest_scores: dict[str, Any] | None = None
+        self.assistant = Assistant(HomeTools(self.db_for_tools(), lambda: self.latest_scores), ChatClient(settings.llm))
+        # One question at a time: a local model answers faster sequentially than in parallel.
+        self.chat_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="assistant")
         self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="homemind-ai", protocol=mqtt.MQTTv311)
         self.client.will_set(f"{PREFIX}/_ai/status", "offline", qos=1, retain=True)
         self.client.on_connect = self._on_connect
         self.client.on_disconnect = self._on_disconnect
         self.client.on_message = self._on_message
         self.client.reconnect_delay_set(1, 10)
+
+    def db_for_tools(self) -> AiDatabase:
+        # Separate connection: the detection loop and the assistant thread must not share one psycopg connection.
+        return AiDatabase(self.settings.database_url)
 
     # MQTT callbacks run in paho's network thread.
     def _on_connect(self, client: mqtt.Client, _u: Any, _f: Any, rc: Any, _p: Any) -> None:
@@ -76,6 +89,7 @@ class Service:
         self.connected = True
         # Sensor topics only (home/{room}/{sensor}); the store also rejects any `_`-prefixed internal topic.
         client.subscribe(f"{PREFIX}/+/+", qos=0)
+        client.subscribe(f"{PREFIX}/_assistant/ask", qos=1)
         client.publish(f"{PREFIX}/_ai/status", "online", qos=1, retain=True)
         log.info("MQTT connected, listening to sensor topics")
 
@@ -87,7 +101,50 @@ class Service:
             data = json.loads(msg.payload)
         except ValueError:
             return
+        if msg.topic == f"{PREFIX}/_assistant/ask":
+            if isinstance(data, dict) and isinstance(data.get("question"), str):
+                self.chat_pool.submit(self.answer, data)
+            return
         self.store.add(msg.topic, data)
+
+    def answer(self, request: dict[str, Any]) -> None:
+        rid = str(request.get("id", ""))
+        topic = "_assistant/events"
+
+        def on_tool(t: ToolTrace) -> None:
+            self.publish(
+                topic,
+                {
+                    "id": rid,
+                    "kind": "tool",
+                    "name": t.name,
+                    "arguments": t.arguments,
+                    "result": t.result,
+                    "duration_ms": t.duration_ms,
+                },
+                qos=1,
+            )
+
+        log.info("assistant question: %s", request["question"][:200])
+        try:
+            result = self.assistant.ask(request["question"], request.get("history"), on_tool)
+        except LlmError as exc:
+            log.warning("assistant failed: %s", exc)
+            self.publish(topic, {"id": rid, "kind": "error", "error": str(exc)}, qos=1)
+            return
+        self.publish(
+            topic,
+            {
+                "id": rid,
+                "kind": "answer",
+                "answer": result.answer,
+                "model": self.settings.llm.model,
+                "rounds": result.rounds,
+                "tool_calls": len(result.trace),
+                "duration_ms": result.duration_ms,
+            },
+            qos=1,
+        )
 
     def publish(self, topic: str, payload: Any, retain: bool = False, qos: int = 0) -> None:
         if self.connected:
@@ -124,15 +181,14 @@ class Service:
         if events:
             self.publish_open()
         self.cycle_ms = (time.perf_counter() - t0) * 1000
-        self.publish(
-            "_ai/scores",
-            {
-                "ts": iso(now),
-                "scores": scores,
-                "thresholds": {k: round(m.threshold, 3) for k, m in self.model.models.items()},
-                "model": self.model.status() | {"trained_at": iso(self.model.trained_at)},
-            },
-        )
+        self.latest_scores = {
+            "ts": iso(now),
+            "scores": scores,
+            "thresholds": {k: round(m.threshold, 3) for k, m in self.model.models.items()},
+            "model": self.model.status() | {"trained_at": iso(self.model.trained_at)},
+        }
+        # Retained so that the MCP server (a separate process) can read the latest scores at any time.
+        self.publish("_ai/scores", self.latest_scores, retain=True)
 
     def publish_open(self) -> None:
         self.publish("_ai/alerts/open", [alert_payload("open", a) for a in self.alerts.open.values()], retain=True)
@@ -186,6 +242,7 @@ class Service:
                 last_eval = now
             self.stop.wait(self.settings.cycle_s)
         self.client.publish(f"{PREFIX}/_ai/status", "offline", qos=1, retain=True).wait_for_publish(2)
+        self.chat_pool.shutdown(wait=False, cancel_futures=True)
         self.client.disconnect()
         self.client.loop_stop()
 
