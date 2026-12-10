@@ -238,8 +238,8 @@ The sensor core is written to be portable, but no ESP32 firmware exists yet.
 
 ## Development
 
-This project was built in collaboration with Claude (Anthropic) through Claude Code, which I used as a
-programming assistant.
+Most of the code was written with Claude Code (Anthropic). I defined the project goals, directed the work and
+reviewed the result, and I am working through each technical decision documented here.
 
 ## License
 
