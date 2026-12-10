@@ -32,7 +32,7 @@ dev = [
 testpaths = ["tests"]
 
 [tool.ruff]
-line-length = 120
+line-length = 320  # maximum allowed by ruff: never wrap (user style)
 target-version = "py312"
 
 [tool.ruff.format]

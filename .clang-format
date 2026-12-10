@@ -1,7 +1,7 @@
-# Project style: see "Style de code" in CLAUDE.md. Blank lines between blocks and logical groups are kept as written.
+# Project style: see "Style de code" in CLAUDE.md. Lines are never wrapped; blank lines are kept as written.
 BasedOnStyle: Google
 IndentWidth: 4
-ColumnLimit: 120
+ColumnLimit: 1000  # never wrap: one statement, one line (user style)
 AccessModifierOffset: -4
 MaxEmptyLinesToKeep: 1
 KeepEmptyLines:
