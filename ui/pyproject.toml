@@ -34,7 +34,14 @@ testpaths = ["tests"]
 line-length = 120
 target-version = "py312"
 
+[tool.ruff.format]
+# Join calls and literals that fit in 120 columns even if they end with a trailing comma.
+skip-magic-trailing-comma = true
+
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
 # Nested `with` blocks mirror the NiceGUI layout tree; merging them hurts readability.
 ignore = ["SIM117"]
+
+[tool.ruff.lint.isort]
+split-on-trailing-comma = false

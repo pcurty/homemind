@@ -1,0 +1,22 @@
+# Project style: see "Style de code" in CLAUDE.md. Blank lines between blocks and logical groups are kept as written.
+BasedOnStyle: Google
+IndentWidth: 4
+ColumnLimit: 120
+AccessModifierOffset: -4
+MaxEmptyLinesToKeep: 1
+KeepEmptyLines:
+  AtStartOfBlock: false
+  AtStartOfFile: false
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortLambdasOnASingleLine: All
+AllowShortCaseLabelsOnASingleLine: true
+# Formatting only: never reorder includes or add namespace-closing comments (comments explain why, not what).
+SortIncludes: Never
+IncludeBlocks: Preserve
+FixNamespaceComments: false
+DerivePointerAlignment: false
+PointerAlignment: Left
+SpacesBeforeTrailingComments: 2
