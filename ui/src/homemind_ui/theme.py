@@ -99,10 +99,15 @@ def apply_theme() -> None:
 
 def topic_kind(topic: str) -> str:
     """Classifies a topic for colouring: sensor type, simulator or ground truth."""
+
     parts = topic.split("/")
+
     if len(parts) > 1 and parts[1] == "_sim":
         return "sim"
+
     if len(parts) > 1 and parts[1] == "_truth":
         return "truth"
+
     last = parts[-1]
+
     return last if last in TOPIC_KINDS else "other"

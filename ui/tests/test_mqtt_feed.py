@@ -21,6 +21,7 @@ PAYLOAD = b'{"device_id":"esp32-kitchen-01","ts":"2026-12-06T08:00:00.000Z","val
 
 def test_parse_payload_json_and_text() -> None:
     text, data = parse_payload(PAYLOAD)
+
     assert data["value"] == 21.4 and data["unit"] == "°C"
     assert text.startswith("{")
     assert parse_payload(b"online") == ("online", None)
@@ -29,9 +30,12 @@ def test_parse_payload_json_and_text() -> None:
 
 def test_buffer_keeps_most_recent_messages() -> None:
     buf = FeedBuffer(capacity=3, clock=FakeClock())
+
     for i in range(5):
         buf.add(f"home/r{i}/temperature", PAYLOAD)
+
     latest = buf.latest(10)
+
     assert [m.seq for m in latest] == [5, 4, 3]  # Newest first, capacity respected.
     assert buf.total_messages == 5
     assert [m.seq for m in buf.since(3)] == [4, 5]
@@ -39,10 +43,13 @@ def test_buffer_keeps_most_recent_messages() -> None:
 
 def test_topic_statistics() -> None:
     buf = FeedBuffer(clock=FakeClock())
+
     buf.add("home/kitchen/temperature", PAYLOAD)
     buf.add("home/kitchen/temperature", PAYLOAD)
     buf.add("home/_sim/status", b"online", retained=True)
+
     stats = {s.topic: s for s in buf.topics()}
+
     assert stats["home/kitchen/temperature"].count == 2
     assert stats["home/_sim/status"].last_payload == "online"
     assert buf.latest(1)[0].retained
@@ -51,14 +58,21 @@ def test_topic_statistics() -> None:
 def test_throughput_counts_completed_seconds_only() -> None:
     clock = FakeClock(100.2)
     buf = FeedBuffer(clock=clock)
+
     for _ in range(4):
         buf.add("a", b"1234")  # second 100
+
     clock.t = 101.5
+
     buf.add("a", b"12")  # second 101
+
     clock.t = 102.1  # current (incomplete) second = 102
     series = buf.throughput(3)
+
     assert series == [(99, 0, 0), (100, 4, 16), (101, 1, 2)]
+
     msgs, bytes_ = buf.rate(2)
+
     assert msgs == pytest.approx(2.5)
     assert bytes_ == pytest.approx(9.0)
 
@@ -71,10 +85,13 @@ def test_buffer_is_thread_safe() -> None:
             buf.add("home/x/temperature", PAYLOAD)
 
     threads = [threading.Thread(target=writer) for _ in range(8)]
+
     for t in threads:
         t.start()
+
     for t in threads:
         t.join()
+
     assert buf.total_messages == 8_000
     assert len({m.seq for m in buf.since(0)}) == 8_000
 

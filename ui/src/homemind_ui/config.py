@@ -9,10 +9,13 @@ from dotenv import load_dotenv
 
 def _load_dotenv() -> None:
     here = Path(__file__).resolve()
+
     for parent in here.parents:
         candidate = parent / ".env"
+
         if candidate.is_file():
             load_dotenv(candidate, override=False)
+
             return
 
 
@@ -28,7 +31,9 @@ class Settings:
     @classmethod
     def from_env(cls) -> Settings:
         _load_dotenv()
+
         topics = tuple(t.strip() for t in os.getenv("MQTT_TOPICS", "home/#").split(",") if t.strip())
+
         return cls(
             mqtt_host=os.getenv("MQTT_HOST", cls.mqtt_host),
             mqtt_port=int(os.getenv("MQTT_PORT", str(cls.mqtt_port))),

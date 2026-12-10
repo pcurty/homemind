@@ -36,11 +36,14 @@ class AlertManager:
 
     def update(self, detections: list[Detection], now: int) -> list[tuple[str, Alert]]:
         events: list[tuple[str, Alert]] = []
+
         for d in detections:
             key = (d.type, d.room, d.sensor)
             alert = self.open.get(key)
+
             if alert is None:
                 self._counter += 1
+
                 alert = Alert(
                     f"al-{now // 1000}-{self._counter}",
                     d.type,
@@ -54,17 +57,21 @@ class AlertManager:
                     last_seen_ms=now,
                 )
                 self.open[key] = alert
+
                 events.append(("opened", alert))
             else:
                 alert.last_seen_ms = now
                 alert.score = max(alert.score, d.score)
                 alert.message = d.message
                 alert.evidence = dict(d.evidence)
+
         for key, alert in list(self.open.items()):
             if now - alert.last_seen_ms > self.close_after_ms:
                 alert.end_ms = alert.last_seen_ms
+
                 del self.open[key]
                 events.append(("closed", alert))
+
         return events
 
     def rooms_with_open_alerts(self) -> set[str]:

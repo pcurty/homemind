@@ -57,11 +57,13 @@ def build_root(feed: MqttFeed, db: Database) -> None:
 
 def run() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+
     settings = Settings.from_env()
 
     # One MQTT subscription for the whole process, shared by every browser tab.
     feed = MqttFeed(settings.mqtt_host, settings.mqtt_port, settings.mqtt_topics)
     db = Database(settings.database_url)
+
     app.on_startup(feed.start)
     app.on_startup(db.open)
     app.on_shutdown(feed.stop)

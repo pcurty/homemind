@@ -26,10 +26,13 @@ def ms(ts: datetime) -> int:
 
 def lanes_for(truths: list[dict[str, Any]], alerts: list[dict[str, Any]]) -> list[str]:
     """Two lanes per room (ground truth above the AI), rooms sorted, empty rooms omitted."""
+
     rooms = sorted({r["room"] or "house" for r in truths} | {a["room"] or "house" for a in alerts})
     lanes = []
+
     for room in rooms:
         lanes += [f"{room} · AI", f"{room} · truth"]
+
     return lanes
 
 
@@ -37,6 +40,7 @@ def timeline_options(
     truths: list[dict[str, Any]], alerts: list[dict[str, Any]], false_ids: set[str], end: datetime
 ) -> dict[str, Any]:
     """ECharts options: `lines` segments on a time axis, one lane per room and source; triangles mark detections."""
+
     lanes = lanes_for(truths, alerts)
     index = {name: i for i, name in enumerate(lanes)}
     end_ms = ms(end)
@@ -46,8 +50,10 @@ def timeline_options(
         t1 = ms(row["end_ts"]) if row.get("end_ts") else end_ms
         label = AI_LABELS.get(row["type"], row["type"])
         where = row["room"] or ""
+
         if row.get("sensor"):
             where += f"/{row['sensor']}"
+
         return {"coords": [[t0, index[lane]], [max(t1, t0 + 60_000), index[lane]]], "name": f"{label} · {where}"}
 
     truth_data = [segment(t, f"{t['room'] or 'house'} · truth") for t in truths]
@@ -123,10 +129,13 @@ def timeline_options(
 def score_bars(scores: dict[str, float], thresholds: dict[str, float]) -> dict[str, Any]:
     keys = sorted(scores)
     data = []
+
     for k in keys:
         s, th = scores[k], thresholds.get(k, 0.7)
         color = FP_COLOR if s >= th else ("#fbbf24" if s >= th - 0.05 else "#38bdf8")
+
         data.append({"value": s, "itemStyle": {"color": color, "borderRadius": [0, 4, 4, 0]}})
+
     return {
         "backgroundColor": "transparent",
         "animation": False,

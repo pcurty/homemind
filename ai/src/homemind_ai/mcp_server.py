@@ -25,6 +25,7 @@ INSTRUCTIONS = (
 
 def read_retained(host: str, port: int, topic: str, timeout_s: float = 2.0) -> dict[str, Any] | None:
     """Last retained JSON message of a topic, or None if the broker or the message is unavailable."""
+
     received: dict[str, Any] = {}
     done = threading.Event()
 
@@ -36,14 +37,17 @@ def read_retained(host: str, port: int, topic: str, timeout_s: float = 2.0) -> d
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, protocol=mqtt.MQTTv311)
     client.on_connect = lambda c, *_: c.subscribe(topic)
     client.on_message = on_message
+
     try:
         client.connect(host, port, keepalive=10)
     except OSError:
         return None
+
     client.loop_start()
     done.wait(timeout_s)
     client.loop_stop()
     client.disconnect()
+
     return received.get("data")
 
 
@@ -83,4 +87,5 @@ def main() -> None:
         AiDatabase(settings.database_url),
         lambda: read_retained(settings.mqtt_host, settings.mqtt_port, "home/_ai/scores"),
     )
+
     build_server(tools).run("stdio")

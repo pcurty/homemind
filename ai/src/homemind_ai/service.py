@@ -35,6 +35,7 @@ PREFIX = "home"
 def iso(ms: int | None) -> str | None:
     if ms is None:
         return None
+
     return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(ms / 1000)) + f".{ms % 1000:03d}Z"
 
 
@@ -72,10 +73,13 @@ class Service:
         # One question at a time: a local model answers faster sequentially than in parallel.
         self.chat_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="assistant")
         self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="homemind-ai", protocol=mqtt.MQTTv311)
+
         self.client.will_set(f"{PREFIX}/_ai/status", "offline", qos=1, retain=True)
+
         self.client.on_connect = self._on_connect
         self.client.on_disconnect = self._on_disconnect
         self.client.on_message = self._on_message
+
         self.client.reconnect_delay_set(1, 10)
 
     def db_for_tools(self) -> AiDatabase:
@@ -86,7 +90,9 @@ class Service:
     def _on_connect(self, client: mqtt.Client, _u: Any, _f: Any, rc: Any, _p: Any) -> None:
         if rc.is_failure:
             return
+
         self.connected = True
+
         # Sensor topics only (home/{room}/{sensor}); the store also rejects any `_`-prefixed internal topic.
         client.subscribe(f"{PREFIX}/+/+", qos=0)
         client.subscribe(f"{PREFIX}/_assistant/ask", qos=1)
@@ -101,10 +107,13 @@ class Service:
             data = json.loads(msg.payload)
         except ValueError:
             return
+
         if msg.topic == f"{PREFIX}/_assistant/ask":
             if isinstance(data, dict) and isinstance(data.get("question"), str):
                 self.chat_pool.submit(self.answer, data)
+
             return
+
         self.store.add(msg.topic, data)
 
     def answer(self, request: dict[str, Any]) -> None:
@@ -131,7 +140,9 @@ class Service:
         except LlmError as exc:
             log.warning("assistant failed: %s", exc)
             self.publish(topic, {"id": rid, "kind": "error", "error": str(exc)}, qos=1)
+
             return
+
         self.publish(
             topic,
             {
@@ -152,34 +163,47 @@ class Service:
 
     def load_history(self) -> None:
         rows = self.db.load_history(self.settings.history_h)
+
         for r in rows:
             if r["value"] is not None:
                 self.store.add_point(f"{r['room']}/{r['sensor']}", int(r["ts"]), float(r["value"]))
+
         log.info("loaded %d historical readings from the database", len(rows))
 
     def cycle(self) -> None:
         now = self.store.sim_now_ms
+
         if now is None:
             return
+
         if not self._dangling_closed and self.db.connected:
             self.db.close_dangling_alerts(now)
+
             self._dangling_closed = True
+
         t0 = time.perf_counter()
         series = self.store.snapshot()
         detections = run_rules(series, now)
+
         if self.model.maybe_train(series, now):
             log.info("isolation forests trained for %d sensors", len(self.model.models))
+
         scores = self.model.scores(series, now)
         explained = {d.room for d in detections} | self.alerts.rooms_with_open_alerts()
+
         detections += self.model.unusual(scores, now, explained)
+
         events = self.alerts.update(detections, now)
+
         for event, alert in events:
             self.alerts_total += event == "opened"
             log.info("alert %s: %s %s/%s — %s", event, alert.type, alert.room, alert.sensor or "-", alert.message)
             self.db.upsert_alert(alert)
             self.publish("_ai/alerts", alert_payload(event, alert), qos=1)
+
         if events:
             self.publish_open()
+
         self.cycle_ms = (time.perf_counter() - t0) * 1000
         self.latest_scores = {
             "ts": iso(now),
@@ -187,6 +211,7 @@ class Service:
             "thresholds": {k: round(m.threshold, 3) for k, m in self.model.models.items()},
             "model": self.model.status() | {"trained_at": iso(self.model.trained_at)},
         }
+
         # Retained so that the MCP server (a separate process) can read the latest scores at any time.
         self.publish("_ai/scores", self.latest_scores, retain=True)
 
@@ -195,20 +220,27 @@ class Service:
 
     def evaluate(self) -> None:
         now = self.store.sim_now_ms
+
         if now is None:
             return
+
         data = self.db.evaluation_data(now - int(self.settings.eval_window_h * HOUR_MS))
+
         if data is None:
             return
+
         truths, alerts = data
         metrics = evaluate(truths, alerts, now).to_dict()
+
         metrics |= {
             "computed_at": iso(now),
             "truth_total": len(truths),
             "alerts_total": len(alerts),
             "window_h": self.settings.eval_window_h,
         }
+
         self.last_metrics = metrics
+
         self.publish("_ai/metrics", metrics, retain=True)
 
     def run(self) -> None:
@@ -216,13 +248,18 @@ class Service:
         self.client.loop_start()
         self.load_history()
         self.publish_open()
+
         last_stats = last_eval = 0.0
         last_processed = self.store.processed
+
         while not self.stop.is_set():
             self.cycle()
+
             now = time.time()
+
             if now - last_stats >= 1.0:
                 processed = self.store.processed
+
                 self.publish(
                     "_ai/stats",
                     {
@@ -236,11 +273,16 @@ class Service:
                         "db_connected": self.db.connected,
                     },
                 )
+
                 last_stats, last_processed = now, processed
+
             if now - last_eval >= self.settings.eval_every_s:
                 self.evaluate()
+
                 last_eval = now
+
             self.stop.wait(self.settings.cycle_s)
+
         self.client.publish(f"{PREFIX}/_ai/status", "offline", qos=1, retain=True).wait_for_publish(2)
         self.chat_pool.shutdown(wait=False, cancel_futures=True)
         self.client.disconnect()
@@ -249,7 +291,9 @@ class Service:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+
     service = Service(Settings.from_env())
+
     signal.signal(signal.SIGTERM, lambda *_: service.stop.set())
     signal.signal(signal.SIGINT, lambda *_: service.stop.set())
     service.run()

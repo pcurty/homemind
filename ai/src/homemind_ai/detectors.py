@@ -45,21 +45,29 @@ def _pretty(room: str) -> str:
 
 def detect_windows(series: dict[str, Series], now: int, cfg: RuleConfig) -> list[Detection]:
     """Fast temperature drop toward the outdoor temperature = open window; the radiator state tells which kind."""
+
     out: list[Detection] = []
     outdoor = series.get("outdoor/temperature")
     t_out = outdoor.last[1] if outdoor and outdoor.last else None
+
     for key, s in series.items():
         if s.sensor != "temperature" or s.room == "outdoor":
             continue
+
         window = s.since(now - int(cfg.window_lookback_min * MINUTE_MS))
+
         if len(window) < 5 or window[-1][0] - window[0][0] < 5 * MINUTE_MS:
             continue
+
         slope = slope_per_hour(window)
         temp = window[-1][1]
+
         if slope is None or slope > cfg.window_slope_c_per_h:
             continue
+
         if t_out is not None and temp - t_out < cfg.window_min_gap_to_outdoor_c:
             continue
+
         heater = series.get(f"{s.room}/heater")
         heating = bool(heater and heater.last and heater.last[1] >= 0.5)
         peak = max(v for _, v in window)
@@ -70,6 +78,7 @@ def detect_windows(series: dict[str, Series], now: int, cfg: RuleConfig) -> list
             if heating
             else "with the radiator off: a window is probably open"
         )
+
         out.append(
             Detection(
                 kind,
@@ -88,36 +97,51 @@ def detect_windows(series: dict[str, Series], now: int, cfg: RuleConfig) -> list
                 },
             )
         )
+
     return out
 
 
 def detect_intrusion(series: dict[str, Series], now: int, cfg: RuleConfig) -> list[Detection]:
     """Door or motion while the alarm is armed, not followed by a disarm within the entry delay."""
+
     alarm_key = next((k for k in series if k.endswith("/alarm")), None)
+
     if alarm_key is None:
         return []
+
     alarm = series[alarm_key]
     points = list(alarm.points)
+
     if not points or points[-1][1] < 0.5:
         return []
+
     armed_since = points[-1][0]
+
     for t, v in reversed(points):
         if v < 0.5:
             break
+
         armed_since = t
+
     first_event: tuple[int, str] | None = None
+
     for key, s in series.items():
         if s.sensor not in {"door", "motion"}:
             continue
+
         for t, v in s.since(armed_since + cfg.exit_delay_ms):
             if v >= 0.5 and (first_event is None or t < first_event[0]):
                 first_event = (t, key)
+
                 break
+
     if first_event is None or now < first_event[0] + cfg.entry_delay_ms:
         return []
+
     t, key = first_event
     room = alarm.room
     what = "door opened" if key.endswith("/door") else f"motion in {key.split('/')[0].replace('_', ' ')}"
+
     return [
         Detection(
             "intrusion",
@@ -134,17 +158,24 @@ def detect_intrusion(series: dict[str, Series], now: int, cfg: RuleConfig) -> li
 
 def detect_stuck(series: dict[str, Series], now: int, cfg: RuleConfig) -> list[Detection]:
     out = []
+
     for key, s in series.items():
         if s.sensor not in ANALOG_SENSORS or len(s.points) < cfg.stuck_run:
             continue
+
         run = list(s.points)[-cfg.stuck_run :]
+
         if len({v for _, v in run}) != 1:
             continue
+
         start = run[0][0]
+
         for t, v in reversed(list(s.points)[: -cfg.stuck_run]):
             if v != run[0][1]:
                 break
+
             start = t
+
         out.append(
             Detection(
                 "stuck_sensor",
@@ -157,19 +188,25 @@ def detect_stuck(series: dict[str, Series], now: int, cfg: RuleConfig) -> list[D
                 {"value": run[0][1], "identical_readings": cfg.stuck_run, "series": key},
             )
         )
+
     return out
 
 
 def detect_silent(series: dict[str, Series], now: int, cfg: RuleConfig) -> list[Detection]:
     out = []
+
     for key, s in series.items():
         interval = s.typical_interval_ms()
+
         if interval is None or s.last is None:
             continue
+
         threshold = max(cfg.silent_factor * interval, cfg.silent_min_ms)
         gap = now - s.last[0]
+
         if gap <= threshold:
             continue
+
         out.append(
             Detection(
                 "silent_sensor",
@@ -182,24 +219,32 @@ def detect_silent(series: dict[str, Series], now: int, cfg: RuleConfig) -> list[
                 {"last_reading_ms": s.last[0], "typical_interval_s": interval / 1000, "series": key},
             )
         )
+
     return out
 
 
 def fridge_edges(points: list[tuple[int, float]], band: tuple[float, float]) -> list[int]:
     """Timestamps of compressor starts: consecutive meter readings rising by a fridge-sized step."""
+
     lo, hi = band
+
     return [b[0] for a, b in pairwise(points) if lo <= b[1] - a[1] <= hi]
 
 
 def detect_fridge_failure(series: dict[str, Series], now: int, cfg: RuleConfig) -> list[Detection]:
     meter = series.get(cfg.fridge_meter)
+
     if meter is None or not meter.points or now - meter.points[0][0] < cfg.fridge_window_ms:
         return []
+
     recent = meter.since(now - cfg.fridge_window_ms)
+
     if len(recent) < 10 or fridge_edges(recent, cfg.fridge_edge_w):
         return []
+
     previous = fridge_edges(meter.since(now - 4 * cfg.fridge_window_ms), cfg.fridge_edge_w)
     start = previous[-1] if previous else now - cfg.fridge_window_ms
+
     return [
         Detection(
             "fridge_failure",
@@ -220,8 +265,11 @@ RULES = (detect_windows, detect_intrusion, detect_stuck, detect_silent, detect_f
 def run_rules(series: dict[str, Series], now: int, cfg: RuleConfig | None = None) -> list[Detection]:
     cfg = cfg or RuleConfig()
     detections: list[Detection] = []
+
     for rule in RULES:
         detections.extend(rule(series, now, cfg))
+
     # A silent sensor also looks "stuck" or makes a room look cold only through missing data: report it once.
     silent = {(d.room, d.sensor) for d in detections if d.type == "silent_sensor"}
+
     return [d for d in detections if d.type == "silent_sensor" or (d.room, d.sensor) not in silent]

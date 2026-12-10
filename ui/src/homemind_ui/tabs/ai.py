@@ -46,8 +46,10 @@ _MESSAGE_SLOT = (
 def _metric(label: str, hint: str) -> tuple[ui.label, ui.label]:
     with ui.card().classes("hm-card p-4 gap-1 flex-1 min-w-[160px]"):
         ui.label(label).classes("hm-kpi-label")
+
         value = ui.label("—").classes("hm-kpi")
         note = ui.label(hint).classes("hm-muted text-xs")
+
     return value, note
 
 
@@ -61,12 +63,14 @@ def build(feed: MqttFeed, db: Database) -> None:
         f1, _ = _metric("F1 score", "harmonic mean")
         delay, _ = _metric("Mean detection delay", "simulated minutes after the start")
         accuracy, _ = _metric("Classification", "detections with the exact anomaly type")
+
     status = ui.label("waiting for the AI service…").classes("hm-muted text-xs mono")
 
     with ui.card().classes("hm-card p-4 w-full gap-2"):
         with ui.row().classes("w-full items-center"):
             ui.label("Detections vs ground truth").classes("hm-section-title")
             ui.space()
+
             period = (
                 ui.select(
                     list(PERIODS),
@@ -77,7 +81,9 @@ def build(feed: MqttFeed, db: Database) -> None:
                 .props("dense outlined dark")
                 .classes("w-48")
             )
+
         timeline = ui.echart(timeline_options([], [], set(), datetime.now(UTC))).classes("w-full h-[420px]")
+
         ui.label(
             "Pink = injected anomaly (ground truth, never seen by the AI) · green = AI alert matching it · "
             "red = false alarm · yellow triangle = instant of detection. Drag or scroll to zoom."
@@ -86,16 +92,19 @@ def build(feed: MqttFeed, db: Database) -> None:
     with ui.row().classes("w-full gap-4 no-wrap max-lg:flex-wrap items-stretch"):
         with ui.card().classes("hm-card p-4 flex-[2] min-w-[340px] gap-1"):
             ui.label("Anomaly score per sensor (Isolation Forest)").classes("hm-section-title")
+
             model_note = ui.label("model not trained yet (needs one simulated day of history)").classes(
                 "hm-muted text-xs"
             )
             scores_chart = ui.echart(score_bars({}, {})).classes("w-full h-72")
+
             ui.label(
                 "0.5 ≈ ordinary behaviour, → 1 = isolated in few random splits. Red = above the sensor's "
                 "learned threshold."
             ).classes("hm-muted text-xs")
         with ui.card().classes("hm-card p-4 flex-[3] min-w-[380px] gap-1"):
             ui.label("Results per anomaly type").classes("hm-section-title")
+
             type_table = (
                 ui.table(columns=TYPE_COLUMNS, rows=[], row_key="type", pagination=0, pagination_controls=False)
                 .classes("hm-table w-full")
@@ -104,13 +113,16 @@ def build(feed: MqttFeed, db: Database) -> None:
 
     with ui.card().classes("hm-card p-4 w-full gap-2"):
         ui.label("Alerts").classes("hm-section-title")
+
         alerts_table = ui.table(columns=ALERT_COLUMNS, rows=[], row_key="id", pagination=10)
+
         alerts_table.classes("hm-table w-full").props("dense flat")
         alerts_table.add_slot("body-cell-verdict", _VERDICT_SLOT)
         alerts_table.add_slot("body-cell-message", _MESSAGE_SLOT)
 
     def refresh_live() -> None:
         metrics = buffer.last_data(METRICS_TOPIC)
+
         if isinstance(metrics, dict):
             precision.set_text(pct(metrics.get("precision")))
             precision_note.set_text(
@@ -123,12 +135,17 @@ def build(feed: MqttFeed, db: Database) -> None:
                 f"{metrics.get('detected_truth', 0) + metrics.get('missed_truth', 0)} anomalies"
             )
             f1.set_text(pct(metrics.get("f1")))
+
             d = metrics.get("mean_delay_min")
+
             delay.set_text("—" if d is None else f"{d:.0f} min")
             accuracy.set_text(pct(metrics.get("classification_accuracy")))
+
             rows = []
+
             for t, v in metrics.get("per_type", {}).items():
                 md = v.get("mean_delay_min")
+
                 rows.append(
                     {
                         "type": AI_LABELS.get(t, t),
@@ -139,10 +156,13 @@ def build(feed: MqttFeed, db: Database) -> None:
                         "delay": "—" if md is None else f"{md:.0f} min",
                     }
                 )
+
             type_table.update_rows(rows)
+
         stats = next((s for s in buffer.topics() if s.topic == STATS_TOPIC), None)
         alive = stats is not None and time.time() - stats.last_seen < 5
         window = metrics.get("window_h") if isinstance(metrics, dict) else None
+
         status.set_text(
             ("AI service online" if alive else "AI service offline")
             + (
@@ -151,12 +171,16 @@ def build(feed: MqttFeed, db: Database) -> None:
                 else ""
             )
         )
+
         scores = buffer.last_data(SCORES_TOPIC)
+
         if isinstance(scores, dict) and scores.get("scores"):
             scores_chart.options.clear()
             scores_chart.options.update(score_bars(scores["scores"], scores.get("thresholds", {})))
             scores_chart.update()
+
             model = scores.get("model", {})
+
             model_note.set_text(
                 f"{len(model.get('sensors', {}))} models · retrained every 6 simulated hours · "
                 f"last training {model.get('trained_at') or '—'}"
@@ -165,16 +189,21 @@ def build(feed: MqttFeed, db: Database) -> None:
     async def refresh_timeline() -> None:
         if busy["timeline"]:
             return
+
         busy["timeline"] = True
+
         try:
             end = await db.sim_now()
+
             if end is None:
                 return
+
             params = {"start": end - timedelta(hours=PERIODS[period.value]), "end": end}
             truths = await db.fetch(TRUTH_SQL, params) or []
             alerts = await db.fetch(ALERTS_SQL, params) or []
             metrics = buffer.last_data(METRICS_TOPIC)
             false_ids = set(metrics.get("false_alerts", [])) if isinstance(metrics, dict) else set()
+
             timeline.options.clear()
             timeline.options.update(timeline_options(truths, alerts, false_ids, end))
             timeline.update()
@@ -191,6 +220,7 @@ def _alert_row(a: dict[str, Any], false_ids: set[str], metrics: Any) -> dict[str
     evaluated = isinstance(metrics, dict) and any(a["id"] in ids for ids in metrics.get("matches", {}).values())
     verdict = "false alarm" if a["id"] in false_ids else ("correct" if evaluated else "pending")
     where = (a["room"] or "").replace("_", " ") + (f" / {a['sensor']}" if a.get("sensor") else "")
+
     return {
         "id": a["id"],
         "detected": a["detected_ts"].astimezone(HOUSE_TZ).strftime("%a %H:%M"),

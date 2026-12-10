@@ -53,10 +53,7 @@ TOOL_SPECS: list[dict[str, Any]] = [
         "name": "get_energy_usage",
         "description": "Electricity used by the whole house over the last hours: energy in kWh, average and peak "
         "power.",
-        "parameters": {
-            "type": "object",
-            "properties": {"hours": {"type": "number", "description": "default 24"}},
-        },
+        "parameters": {"type": "object", "properties": {"hours": {"type": "number", "description": "default 24"}}},
     },
     {
         "name": "get_anomaly_scores",
@@ -83,8 +80,10 @@ def _hours(value: Any, default: float) -> float:
 def _value(value: float | None, unit: str) -> Any:
     if value is None:
         return None
+
     if unit == BINARY_UNIT:
         return value >= 0.5
+
     return round(value, 1)
 
 
@@ -105,9 +104,12 @@ class HomeTools:
 
     def call(self, name: str, arguments: dict[str, Any] | None) -> dict[str, Any]:
         """Runs a tool; errors come back as data so that the model can correct itself."""
+
         handler = self.handlers.get(name)
+
         if handler is None:
             return {"error": f"unknown tool '{name}'", "available": list(self.handlers)}
+
         try:
             return handler(**(arguments or {}))
         except TypeError as exc:
@@ -115,14 +117,18 @@ class HomeTools:
 
     def _rows(self, sql: str, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         rows = self.db.query(sql, params)
+
         if rows is None:
             raise ConnectionError("database unavailable")
+
         return rows
 
     def _now(self) -> datetime:
         rows = self._rows(NOW_SQL)
+
         if not rows or rows[0]["now"] is None:
             raise LookupError("no sensor data yet")
+
         return rows[0]["now"]
 
     def _guard(self, fn: Callable[[], dict[str, Any]]) -> dict[str, Any]:
@@ -140,13 +146,16 @@ class HomeTools:
                 {"now": now},
             )
             rooms: dict[str, dict[str, Any]] = {}
+
             for r in rows:
                 unit = "" if r["unit"] == BINARY_UNIT else f" {r['unit']}"
                 value = _value(r["value"], r["unit"])
                 rooms.setdefault(r["room"], {})[r["sensor"]] = value if isinstance(value, bool) else f"{value}{unit}"
                 stale_min = (now - r["ts"]).total_seconds() / 60
+
                 if stale_min > 15:
                     rooms[r["room"]][f"{r['sensor']}_last_update"] = f"{stale_min:.0f} min ago"
+
             return {"simulated_time": local(now), "rooms": rooms}
 
         return self._guard(run)
@@ -155,11 +164,13 @@ class HomeTools:
         def run() -> dict[str, Any]:
             known = self._rows("SELECT room, sensor, unit FROM sensors")
             match = next((k for k in known if k["room"] == room and k["sensor"] == sensor), None)
+
             if match is None:
                 return {
                     "error": f"no sensor {room}/{sensor}",
                     "available": sorted(f"{k['room']}/{k['sensor']}" for k in known),
                 }
+
             now, h = self._now(), _hours(hours, 3)
             params = {"room": room, "sensor": sensor, "now": now, "h": h, "bucket": max(60, int(h * 3600 / 12))}
             stats = self._rows(
@@ -169,8 +180,10 @@ class HomeTools:
                 "AND ts > %(now)s - make_interval(secs => %(h)s * 3600)",
                 params,
             )[0]
+
             if not stats["n"]:
                 return {"room": room, "sensor": sensor, "error": f"no reading in the last {h:g} h"}
+
             points = self._rows(
                 "SELECT date_bin(make_interval(secs => %(bucket)s), ts, TIMESTAMPTZ '2000-01-01') AS t, "
                 "avg(value) AS v FROM readings WHERE room = %(room)s AND sensor = %(sensor)s "
@@ -187,6 +200,7 @@ class HomeTools:
                 "last_reading": local(stats["t1"]),
                 "readings": stats["n"],
             }
+
             if unit == BINARY_UNIT:
                 out["share_of_time_on"] = f"{stats['mean'] * 100:.0f} %"
                 out["now"] = _value(stats["last"], unit)
@@ -201,6 +215,7 @@ class HomeTools:
                     "recent_trend_per_hour_last_30_min": self._recent_trend(room, sensor, now),
                     "points": [[local(p["t"])[:3] + local(p["t"])[-6:], round(p["v"], 1)] for p in points],
                 }
+
             # Small models rarely chain tools: give the AI's verdict on this room together with the data.
             alerts = self._rows(
                 "SELECT type, message, end_ts FROM alerts WHERE room = %(room)s "
@@ -216,6 +231,7 @@ class HomeTools:
                 }
                 for a in alerts
             ] or "none"
+
             return out
 
         return self._guard(run)
@@ -228,8 +244,10 @@ class HomeTools:
             {"room": room, "sensor": sensor, "now": now},
         )
         r = rows[0] if rows else None
+
         if not r or r["t0"] is None or r["t1"] == r["t0"]:
             return None
+
         return round((r["last"] - r["first"]) / ((r["t1"] - r["t0"]).total_seconds() / 3600), 2)
 
     def get_alerts(self, hours: Any = 24, only_open: Any = False) -> dict[str, Any]:
@@ -253,6 +271,7 @@ class HomeTools:
                 for r in rows
                 if not (only_open in (True, "true") and r["end_ts"] is not None)
             ]
+
             return {"simulated_time": local(now), "alerts": alerts or "no alert in this period"}
 
         return self._guard(run)
@@ -266,9 +285,12 @@ class HomeTools:
                 "AND ts > %(now)s - make_interval(secs => %(h)s * 3600)",
                 {"now": now, "h": h},
             )[0]
+
             if r["mean"] is None:
                 return {"error": "no power reading in this period"}
+
             covered_h = (r["t1"] - r["t0"]).total_seconds() / 3600
+
             return {
                 "period": f"last {covered_h:.1f} h until {local(now)}",
                 "energy_kwh": round(r["mean"] * covered_h / 1000, 2),
@@ -281,18 +303,22 @@ class HomeTools:
 
     def get_anomaly_scores(self) -> dict[str, Any]:
         data = self.scores()
+
         if not data or not data.get("scores"):
             return {"error": "the statistical model is not trained yet (it needs one simulated day of data)"}
+
         thresholds = data.get("thresholds", {})
+
         return {
             "scores": {
                 k: {"score": v, "threshold": thresholds.get(k), "unusual": v >= thresholds.get(k, 1.0)}
                 for k, v in sorted(data["scores"].items())
-            },
+            }
         }
 
 
 def timed_call(tools: HomeTools, name: str, arguments: dict[str, Any]) -> tuple[dict[str, Any], float]:
     t0 = time.perf_counter()
     result = tools.call(name, arguments)
+
     return result, (time.perf_counter() - t0) * 1000

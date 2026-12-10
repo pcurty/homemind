@@ -13,6 +13,7 @@ def _load_dotenv() -> None:
     for parent in Path(__file__).resolve().parents:
         if (parent / ".env").is_file():
             load_dotenv(parent / ".env", override=False)
+
             return
 
 
@@ -30,6 +31,7 @@ class Settings:
     @classmethod
     def from_env(cls) -> Settings:
         _load_dotenv()
+
         return cls(
             mqtt_host=os.getenv("MQTT_HOST", cls.mqtt_host),
             mqtt_port=int(os.getenv("MQTT_PORT", str(cls.mqtt_port))),

@@ -89,14 +89,18 @@ _CSS = """
 
 def matches_filter(topic: str, query: str) -> bool:
     """MQTT wildcard filter (`home/+/temperature`, `home/kitchen/#`) or plain substring."""
+
     query = query.strip()
+
     if not query:
         return True
+
     if "#" in query or "+" in query:
         try:
             return mqtt.topic_matches_sub(query, topic)
         except ValueError:
             return False
+
     return query.lower() in topic.lower()
 
 
@@ -104,16 +108,21 @@ def format_value(data: Any, raw: str) -> str:
     """Short human-readable value for a payload: `21.4 °C`, `true`, or the raw text."""
     if isinstance(data, dict) and "value" in data:
         value = data["value"]
+
         if isinstance(value, bool):
             text = "true" if value else "false"
         elif isinstance(value, float):
             text = f"{value:.2f}".rstrip("0").rstrip(".")
         else:
             text = str(value)
+
         unit = data.get("unit", "")
+
         return f"{text} {unit}" if unit and unit != "bool" else text
+
     if isinstance(data, dict):
         return "{…}"
+
     return raw if len(raw) <= 24 else raw[:23] + "…"
 
 
@@ -132,6 +141,7 @@ def _feed_row(m: FeedMessage) -> dict[str, Any]:
 def _topic_row(s: TopicStats, now: float) -> dict[str, Any]:
     _, data = parse_payload(s.last_payload.encode())
     age = max(0.0, now - s.last_seen)
+
     return {
         "topic": s.topic,
         "kind": theme.topic_kind(s.topic),
@@ -145,6 +155,7 @@ def _topic_row(s: TopicStats, now: float) -> dict[str, Any]:
 def _sim_time(iso: str | None) -> str:
     if not iso:
         return "—"
+
     return datetime.fromisoformat(iso).astimezone(HOUSE_TZ).strftime("%a %d %b %H:%M")
 
 
@@ -153,8 +164,10 @@ def _kpi(label: str, unit: str = "") -> ui.label:
         ui.label(label).classes("hm-kpi-label")
         with ui.row().classes("items-baseline gap-1"):
             value = ui.label("—").classes("hm-kpi")
+
             if unit:
                 ui.label(unit).classes("hm-muted text-sm")
+
     return value
 
 
@@ -215,19 +228,25 @@ class Pipeline:
                             ui.icon(n.icon, size="20px").classes("text-primary")
                             ui.label(n.title).classes("hm-node-title")
                         ui.label(n.tech).classes(f"hm-tech {self.TECH_CLASS.get(n.tech, 'infra')} mt-1")
+
                         lines = [ui.label("").classes("hm-node-line mt-1") for _ in n.lines]
+
                     self.nodes[n.key] = (box, lines)
+
                     if i < len(edges):
                         with ui.element("div").classes("hm-edge"):
                             top = ui.label("").classes("hm-edge-label")
                             flow = ui.element("div").classes("hm-flow idle")
                             bottom = ui.label("").classes("hm-edge-label")
                         self.edges.append((flow, top, bottom))
+
         for n in nodes:
             box, lines = self.nodes[n.key]
+
             box.classes(remove="up down", add="up" if n.up else ("down" if n.up is False else ""))
             for label, text in zip(lines, n.lines, strict=False):
                 label.set_text(text)
+
         for (flow, top, bottom), e in zip(self.edges, edges, strict=False):
             top.set_text(e.top)
             bottom.set_text(e.bottom)
@@ -239,6 +258,7 @@ class Pipeline:
 
 def build(feed: MqttFeed, db: Database) -> None:
     ui.add_css(_CSS)
+
     buffer = feed.buffer
     page = {
         "sim_paused": False,
@@ -269,6 +289,7 @@ def build(feed: MqttFeed, db: Database) -> None:
             ui.label("each component reports its own counters over MQTT · dashes move with the throughput").classes(
                 "hm-muted text-xs"
             )
+
         pipeline = Pipeline()
 
     # --- Control panel + simulator state ------------------------------------------------------------
@@ -277,6 +298,7 @@ def build(feed: MqttFeed, db: Database) -> None:
             ui.label("Control panel").classes("hm-section-title")
             with ui.row().classes("items-center gap-2"):
                 ui.label("Speed").classes("hm-muted text-sm w-20")
+
                 speed_buttons = {
                     s: ui.button(f"x{s}", on_click=lambda s=s: send({"cmd": "speed", "value": s}))
                     .props("dense outline")
@@ -288,18 +310,22 @@ def build(feed: MqttFeed, db: Database) -> None:
                 ).props("dense flat color=warning")
             with ui.row().classes("items-center gap-2"):
                 ui.label("Seed").classes("hm-muted text-sm w-20")
+
                 seed_input = ui.number(value=42, format="%d", min=0).props("dense outlined dark").classes("w-28")
+
                 ui.button(
                     "Restart world",
                     icon="restart_alt",
                     on_click=lambda: send({"cmd": "seed", "value": int(seed_input.value or 0)}),
                 ).props("dense flat")
+
             random_switch = ui.switch(
                 "Random anomalies",
                 on_change=lambda e: (
                     None if page["syncing"] else send({"cmd": "random_anomalies", "value": bool(e.value)})
                 ),
             ).props("dense")
+
             ui.separator().classes("opacity-30")
             ui.label("Inject an anomaly").classes("hm-muted text-sm")
             with ui.row().classes("items-center gap-2 flex-wrap"):
@@ -329,12 +355,14 @@ def build(feed: MqttFeed, db: Database) -> None:
                 ui.switch("Reveal ground truth", on_change=lambda e: page.update(reveal=e.value)).props(
                     "dense color=pink"
                 )
+
             state_header = ui.html("", sanitize=False).classes("text-sm")
             state_table = ui.html("", sanitize=False).classes("w-full")
             truth_box = ui.html("", sanitize=False).classes("w-full")
 
     def update_targets() -> None:
         options = inject_targets(anomaly.value, page["catalog"])
+
         target.set_options(
             options, value=target.value if target.value in options else (options[0] if options else None)
         )
@@ -348,11 +376,13 @@ def build(feed: MqttFeed, db: Database) -> None:
         kpi_bw = _kpi("Bandwidth", "kB/s")
         kpi_total = _kpi("Messages received")
         kpi_topics = _kpi("Active topics")
+
         with ui.card().classes("hm-card p-4 gap-1 min-w-[220px] flex-1"):
             ui.label("Broker").classes("hm-kpi-label")
             with ui.row().classes("items-center gap-2 no-wrap"):
                 broker_dot = ui.html('<span class="hm-dot down"></span>', sanitize=False)
                 broker_label = ui.label(feed.endpoint).classes("mono text-base")
+
             broker_status = ui.label("connecting…").classes("hm-muted text-xs")
 
     with ui.row().classes("w-full gap-4 no-wrap max-lg:flex-wrap"):
@@ -360,12 +390,15 @@ def build(feed: MqttFeed, db: Database) -> None:
             with ui.row().classes("w-full items-center justify-between"):
                 ui.label("Messages per second — last 60 s").classes("hm-section-title")
                 ui.label("all topics seen by the UI").classes("hm-muted text-xs mono")
+
             chart = _throughput_chart()
         with ui.card().classes("hm-card p-4 flex-[2] min-w-[320px]"):
             ui.label("Topics").classes("hm-section-title")
+
             topics_table = ui.table(
                 columns=TOPIC_COLUMNS, rows=[], row_key="topic", pagination=0, pagination_controls=False
             )
+
             topics_table.classes("hm-table w-full h-52").props("dense flat virtual-scroll")
             topics_table.add_slot("body-cell-topic", _TOPIC_SLOT)
 
@@ -383,7 +416,9 @@ def build(feed: MqttFeed, db: Database) -> None:
             ui.button(icon="delete_sweep", on_click=lambda: (buffer.clear(), page.update(last_seq=-1))).props(
                 "flat round dense"
             ).tooltip("Clear the feed")
+
         feed_table = ui.table(columns=FEED_COLUMNS, rows=[], row_key="seq", pagination=0, pagination_controls=False)
+
         feed_table.classes("hm-table w-full").props("dense flat").style("max-height: 480px")
         feed_table.add_slot("body-cell-topic", _TOPIC_SLOT)
         feed_table.add_slot("body-cell-payload", _PAYLOAD_SLOT)
@@ -397,6 +432,7 @@ def build(feed: MqttFeed, db: Database) -> None:
             f'<span class="hm-pill {"on" if app.get(k) else ""}">{k}</span>'
             for k in ("fridge", "oven", "hob", "kettle", "tv", "lights")
         )
+
         state_header.set_content(
             f'<div class="mb-1"><b>{_sim_time(state.get("sim_ts"))}</b> · seed {state.get("seed", "—")} · '
             f'weather <span class="mono">{state.get("weather_source", "—")}</span> · '
@@ -406,6 +442,7 @@ def build(feed: MqttFeed, db: Database) -> None:
             f"alarm <b>{'armed' if state.get('alarm_armed') else 'off'}</b> · "
             f"door <b>{'open' if state.get('door_open') else 'closed'}</b></div><div>{pills}</div>"
         )
+
         rows = "".join(
             f"<tr><td>{r['id'].replace('_', ' ')}</td><td>{r['temperature_c']:.2f} °C</td>"
             f"<td>{r['setpoint_c']:.1f} °C</td><td>{'<b style=color:#fb923c>on</b>' if r['heater_on'] else 'off'}</td>"
@@ -413,6 +450,7 @@ def build(feed: MqttFeed, db: Database) -> None:
             f"<td>{('<b style=color:#f472b6>open</b>' if r['window_open'] else 'closed') if reveal else '—'}</td></tr>"
             for r in state.get("rooms", [])
         )
+
         state_table.set_content(
             '<table class="hm-state-table"><tr><th>Room</th><th>True temp.</th><th>Setpoint</th><th>Heater</th>'
             f"<th>Humidity</th><th>Window</th></tr>{rows}</table>"
@@ -422,7 +460,9 @@ def build(feed: MqttFeed, db: Database) -> None:
                 '<div class="hm-muted text-xs mt-1">Ground truth hidden: the AI never sees it either. '
                 "Reveal it to compare with the detections.</div>"
             )
+
             return
+
         active = state.get("anomalies", [])
         items = (
             "".join(
@@ -435,10 +475,13 @@ def build(feed: MqttFeed, db: Database) -> None:
         )
         intruder = state.get("intruder", {})
         extra = ""
+
         if intruder.get("active"):
             extra += f'<div class="text-xs" style="color:#f87171">intruder in {intruder.get("room")}</div>'
+
         if app.get("fridge_failed"):
             extra += '<div class="text-xs" style="color:#f87171">fridge compressor dead</div>'
+
         recent = "".join(
             f'<div class="mono text-xs hm-muted">{_sim_time(e.data.get("end") or e.data.get("start"))} · '
             f"{e.data.get('status')} · {ANOMALY_LABELS.get(e.data.get('type'), e.data.get('type'))} · "
@@ -446,6 +489,7 @@ def build(feed: MqttFeed, db: Database) -> None:
             for e in reversed(buffer.events(TRUTH_TOPIC)[-6:])
             if isinstance(e.data, dict)
         )
+
         truth_box.set_content(
             f'<div class="hm-truth mt-1"><div class="text-xs" style="color:#f472b6">GROUND TRUTH · '
             f"random anomalies {'on' if state.get('random_anomalies') else 'off'}</div>{items}{extra}"
@@ -454,6 +498,7 @@ def build(feed: MqttFeed, db: Database) -> None:
 
     async def refresh() -> None:
         now = time.time()
+
         if now >= db_next["at"]:
             db_next["at"] = now + DB_REFRESH_S
             t0 = time.perf_counter()
@@ -462,33 +507,46 @@ def build(feed: MqttFeed, db: Database) -> None:
             db_stats.query_ms = (time.perf_counter() - t0) * 1000 if rows is not None else None
 
         nodes, edges = pipeline_snapshot(buffer, db_stats, feed.connected, now)
+
         pipeline.update(nodes, edges)
 
         state = buffer.last_data(STATE_TOPIC)
+
         if isinstance(state, dict):
             page["sim_paused"] = bool(state.get("paused"))
+
             pause_btn.set_text("Resume" if page["sim_paused"] else "Pause")
             pause_btn.props(f"icon={'play_arrow' if page['sim_paused'] else 'pause'}")
             for s, button in speed_buttons.items():
                 button.props(remove="outline unelevated", add="unelevated" if state.get("speed") == s else "outline")
+
             page["syncing"] = True
+
             random_switch.set_value(bool(state.get("random_anomalies")))
+
             page["syncing"] = False
+
             if state.get("catalog") != page["catalog"]:
                 page["catalog"] = state.get("catalog", {})
+
                 update_targets()
+
             render_state(state)
 
         for ack in buffer.events(ACK_TOPIC, page["ack_seq"]):
             page["ack_seq"] = ack.seq
+
             if isinstance(ack.data, dict) and ack.received_at - page["sent_at"] < 10:
                 ui.notify(ack.data.get("message", ""), type="positive" if ack.data.get("ok") else "negative")
 
         rate, bw = buffer.rate(5)
+
         kpi_rate.set_text(f"{rate:.1f}")
         kpi_bw.set_text(f"{bw / 1000:.2f}")
         kpi_total.set_text(f"{buffer.total_messages:,}".replace(",", " "))
+
         topics = buffer.topics()
+
         kpi_topics.set_text(str(len(topics)))
         broker_dot.set_content(f'<span class="hm-dot {"live" if feed.connected else "down"}"></span>')
         broker_label.set_text(feed.endpoint)
@@ -499,17 +557,22 @@ def build(feed: MqttFeed, db: Database) -> None:
             datetime.fromtimestamp(s, tz=UTC).astimezone().strftime("%H:%M:%S") for s, _, _ in series
         ]
         chart.options["series"][0]["data"] = [m for _, m, _ in series]
+
         chart.update()
         topics_table.update_rows([_topic_row(s, now) for s in topics])
 
         if page["feed_paused"]:
             return
+
         latest = buffer.latest(buffer.capacity)
         top_seq = latest[0].seq if latest else 0
+
         if top_seq == page["last_seq"] and page["filter"] == page["last_filter"]:
             return
+
         page["last_seq"], page["last_filter"] = top_seq, page["filter"]
         rows = [_feed_row(m) for m in latest if matches_filter(m.topic, page["filter"])][:FEED_ROWS]
+
         feed_table.update_rows(rows)
 
     ui.timer(REFRESH_S, refresh)

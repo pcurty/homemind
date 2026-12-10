@@ -38,6 +38,7 @@ _CSS = """
 
 def history_for(turns: list[dict[str, str]]) -> list[dict[str, str]]:
     """Last exchanges sent with a question, so that follow-ups ("and the bedroom?") keep their context."""
+
     return turns[-6:]
 
 
@@ -46,13 +47,16 @@ SCALAR_ARRAY = re.compile(r"\[\s*((?:[^\[\]{}\s][^\[\]{}]*?)?)\s*\]", re.S)
 
 def pretty(data: Any) -> str:
     """Indented JSON with arrays of scalars kept on one line, so time series stay readable."""
+
     text = json.dumps(data, ensure_ascii=False, indent=2, default=str)
     text = SCALAR_ARRAY.sub(lambda m: "[" + re.sub(r"\s*\n\s*", " ", m.group(1)).strip() + "]", text)
+
     return text if len(text) <= MAX_RESULT_CHARS else text[:MAX_RESULT_CHARS] + "\n… (truncated)"
 
 
 def build(feed: MqttFeed) -> None:
     ui.add_css(_CSS)
+
     buffer = feed.buffer
     turns: list[dict[str, str]] = []
     state = {"busy": False}
@@ -65,7 +69,9 @@ def build(feed: MqttFeed) -> None:
                 "call, its arguments and the exact data returned are shown under each answer: nothing is hidden, "
                 "and the model has no other source of facts."
             ).classes("hm-muted text-sm")
+
         messages = ui.column().classes("w-full gap-2")
+
         with ui.row().classes("w-full gap-2 flex-wrap"):
             for s in SUGGESTIONS:
                 ui.button(s, on_click=lambda s=s: ask(s)).props("outline dense no-caps rounded").classes("hm-suggest")
@@ -80,35 +86,48 @@ def build(feed: MqttFeed) -> None:
 
     async def ask(text: str | None) -> None:
         text = (text or question.value or "").strip()
+
         if not text or state["busy"]:
             return
+
         if not feed.connected:
             ui.notify("Not connected to the broker", type="negative")
+
             return
+
         state["busy"] = True
+
         send.props("loading")
         question.set_value("")
+
         rid = uuid.uuid4().hex[:12]
         since = max((m.seq for m in buffer.events(EVENTS_TOPIC)), default=0)
+
         with messages:
             ui.chat_message(text, name="You", sent=True).classes("w-full")
             with ui.chat_message(name="HomeMind", sent=False).classes("w-full"):
                 with ui.row().classes("items-center gap-2") as thinking:
                     ui.spinner("dots", size="md", color="primary")
+
                     status = ui.label("thinking…").classes("hm-muted text-sm")
+
                 answer_box = ui.markdown("").classes("text-sm")
                 trace = ui.expansion("Tool calls (0)", icon="build", value=True).classes("hm-trace w-full mt-2")
         feed.publish(ASK_TOPIC, {"id": rid, "question": text, "history": history_for(turns)})
+
         calls = 0
         started = time.time()
+
         try:
             while time.time() - started < TIMEOUT_S:
                 await asyncio.sleep(0.3)
                 for event in buffer.events(EVENTS_TOPIC, since):
                     since = event.seq
                     data = event.data if isinstance(event.data, dict) else {}
+
                     if data.get("id") != rid:
                         continue
+
                     if data.get("kind") == "tool":
                         calls += 1
                         trace.set_text(f"Tool calls ({calls})")
@@ -128,14 +147,21 @@ def build(feed: MqttFeed) -> None:
                             answer_box.set_content(f"**The assistant is unavailable.** `{data.get('error')}`")
                         else:
                             answer = data.get("answer") or "(empty answer)"
+
                             answer_box.set_content(answer)
                             turns.extend([{"role": "user", "content": text}, {"role": "assistant", "content": answer}])
+
                             seconds = data.get("duration_ms", 0) / 1000
+
                             trace.set_text(f"Tool calls ({calls}) · {data.get('model')} · {seconds:.1f} s")
+
                         trace.set_value(False)
+
                         return
+
             thinking.delete()
             answer_box.set_content("**No answer.** Is the `ai` service running and the LLM reachable?")
         finally:
             state["busy"] = False
+
             send.props(remove="loading")

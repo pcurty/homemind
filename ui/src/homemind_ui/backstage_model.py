@@ -31,27 +31,35 @@ def inject_targets(anomaly: str, catalog: dict[str, Any]) -> list[str]:
     """Valid targets of an anomaly type, from the catalogue the simulator publishes in its state."""
     if anomaly in {"window_open", "heating_window_open"}:
         return list(catalog.get("heated_rooms", []))
+
     sensors = [s for s in catalog.get("fault_sensors", []) if isinstance(s, str)]
+
     if anomaly == "stuck_sensor":
         return [s for s in sensors if s.endswith(ANALOG_SUFFIXES)]
+
     if anomaly == "silent_sensor":
         return sensors
+
     return []
 
 
 def inject_command(anomaly: str, target: str | None, duration_min: float | None) -> dict[str, Any]:
     cmd: dict[str, Any] = {"cmd": "inject", "type": anomaly}
+
     if target and target.startswith(f"{PREFIX}/"):
         cmd["sensor"] = target
     elif target:
         cmd["room"] = target
+
     if duration_min:
         cmd["duration_min"] = float(duration_min)
+
     return cmd
 
 
 def flow_seconds(rate: float) -> float:
     """Animation period of a pipeline edge: faster flow for higher throughput (log scale), clamped."""
+
     return round(min(2.4, max(0.25, 2.4 - math.log10(rate + 1.0) * 0.9)), 2)
 
 
@@ -81,8 +89,10 @@ class DbStats:
 
 def _fresh(buffer: FeedBuffer, topic: str, now: float) -> tuple[Any, bool]:
     stats = {s.topic: s for s in buffer.topics()}.get(topic)
+
     if stats is None:
         return None, False
+
     return stats.last_data, now - stats.last_seen < STALE_AFTER_S
 
 
@@ -94,6 +104,7 @@ def pipeline_snapshot(
     buffer: FeedBuffer, db: DbStats, mqtt_connected: bool, now: float | None = None
 ) -> tuple[list[NodeView], list[EdgeView]]:
     """Nodes and edges of the animated pipeline, from what each component publishes about itself."""
+
     now = time.time() if now is None else now
     state, sim_up = _fresh(buffer, STATE_TOPIC, now)
     gw, gw_up = _fresh(buffer, GATEWAY_STATS, now)
@@ -104,8 +115,10 @@ def pipeline_snapshot(
     rate, bandwidth = buffer.rate(5)
 
     sim_latency = "—"
+
     if state.get("wall_ts"):
         latest = next((t for t in buffer.topics() if t.topic == STATE_TOPIC), None)
+
         if latest is not None:
             sim_latency = f"{max(0.0, latest.last_seen * 1000 - state['wall_ts']):.0f} ms"
 
@@ -173,4 +186,5 @@ def pipeline_snapshot(
         ),
         EdgeView(1.0 if ai_up else 0.0, "alerts", "MQTT + SQL"),
     ]
+
     return nodes, edges

@@ -30,10 +30,12 @@ def local(ts: datetime) -> str:
 
 def table_row(row: dict[str, Any], index: int) -> dict[str, Any]:
     value = row["value"]
+
     if row["unit"] == "bool":
         shown: Any = "true" if value else "false"
     else:
         shown = round(value, 2) if value is not None else None
+
     return {
         "id": index,
         "ts": local(row["ts"]),
@@ -47,12 +49,16 @@ def table_row(row: dict[str, Any], index: int) -> dict[str, Any]:
 
 def rows_to_csv(rows: list[dict[str, Any]]) -> str:
     """CSV with UTC ISO timestamps (unambiguous for tools such as pandas or Excel)."""
+
     out = io.StringIO()
     writer = csv.writer(out)
+
     writer.writerow(["ts_utc", "room", "sensor", "device_id", "value", "unit"])
     for r in rows:
         ts = r["ts"].astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+
         writer.writerow([ts, r["room"], r["sensor"], r["device_id"], r["value"], r["unit"]])
+
     return out.getvalue()
 
 
@@ -117,21 +123,27 @@ def build(db: Database) -> None:
                 .props("dense outlined dark")
                 .classes("w-48")
             )
+
             ui.button("Refresh", icon="refresh", on_click=lambda: refresh()).props("unelevated")
+
             auto = ui.switch("Auto-refresh", value=True).props("dense")
+
             ui.space()
             ui.button("Export CSV", icon="download", on_click=lambda: export()).props("outline")
+
         status = ui.label("connecting to the database…").classes("hm-muted text-xs mono mt-1")
 
     with ui.card().classes("hm-card p-4 w-full gap-2"):
         with ui.row().classes("w-full items-center"):
             ui.label("History").classes("hm-section-title")
             ui.space()
+
             chart_sensor = (
                 ui.select([], label="Chart sensor", on_change=lambda: refresh())
                 .props("dense outlined dark")
                 .classes("w-52")
             )
+
         chart = ui.echart(chart_options([], "", False)).classes("w-full h-96")
         chart_note = ui.label("").classes("hm-muted text-xs")
 
@@ -139,8 +151,11 @@ def build(db: Database) -> None:
         with ui.row().classes("w-full items-center"):
             ui.label("Raw measurements").classes("hm-section-title")
             ui.space()
+
             table_note = ui.label("").classes("hm-muted text-xs")
+
         table = ui.table(columns=TABLE_COLUMNS, rows=[], row_key="id", pagination=20)
+
         table.classes("hm-table w-full").props("dense flat")
 
     catalog_units: dict[str, str] = {}
@@ -149,6 +164,7 @@ def build(db: Database) -> None:
         catalog = await db.catalog()
         room_ids = sorted({c["room"] for c in catalog})
         sensor_ids = sorted({c["sensor"] for c in catalog})
+
         catalog_units.update({c["sensor"]: c["unit"] for c in catalog})
         rooms.set_options(room_ids, value=[r for r in rooms.value or [] if r in room_ids])
         sensors.set_options(sensor_ids, value=[s for s in sensors.value or [] if s in sensor_ids])
@@ -159,20 +175,28 @@ def build(db: Database) -> None:
 
     async def time_window() -> tuple[datetime, datetime] | None:
         end = await db.sim_now()
+
         if end is None:
             return None
+
         return end - timedelta(hours=PERIODS[period.value]), end
 
     async def refresh() -> None:
         if busy["refresh"]:
             return
+
         busy["refresh"] = True
+
         try:
             await load_catalog()
+
             window = await time_window()
+
             if window is None:
                 status.set_text(db.last_error or "no data yet — is the gateway running?")
+
                 return
+
             start, end = window
             selected_rooms, selected_sensors = rooms.value or [], sensors.value or []
 
@@ -181,11 +205,13 @@ def build(db: Database) -> None:
             sql, params = count_sql(selected_rooms, selected_sensors)
             total = await db.fetch(sql, {**params, "start": start, "end": end})
             n = total[0]["n"] if total else 0
+
             table.update_rows([table_row(r, i) for i, r in enumerate(rows)])
             table_note.set_text(f"latest {len(rows):,} of {n:,} matching rows".replace(",", " "))
             status.set_text(f"simulated now: {local(end)} · window {local(start)} → {local(end)}")
 
             sensor = chart_sensor.value
+
             if sensor:
                 unit = catalog_units.get(sensor, "")
                 binary = unit == "bool"
@@ -193,8 +219,10 @@ def build(db: Database) -> None:
                 sql, params = series_sql(selected_rooms, sensor, binary)
                 points = await db.fetch(sql, {**params, "start": start, "end": end, "bucket": bucket}) or []
                 by_room: dict[str, list[list[Any]]] = {}
+
                 for p in points:
                     by_room.setdefault(p["room"], []).append([int(p["t"].timestamp() * 1000), p["v"]])
+
                 series = [
                     {
                         "name": room,
@@ -207,6 +235,7 @@ def build(db: Database) -> None:
                     }
                     for room, data in sorted(by_room.items())
                 ]
+
                 chart.options.clear()
                 chart.options.update(chart_options(series, unit, binary))
                 chart.update()
@@ -219,20 +248,28 @@ def build(db: Database) -> None:
 
     async def export() -> None:
         window = await time_window()
+
         if window is None:
             ui.notify("No data to export", type="warning")
+
             return
+
         start, end = window
         sql, params = readings_sql(rooms.value or [], sensors.value or [], EXPORT_LIMIT)
         rows = await db.fetch(sql, {**params, "start": start, "end": end})
+
         if rows is None:
             ui.notify(f"Export failed: {db.last_error}", type="negative")
+
             return
+
         name = f"homemind_{end.astimezone(HOUSE_TZ):%Y%m%d_%H%M}.csv"
+
         ui.download.content(rows_to_csv(rows), name, "text/csv")
         ui.notify(f"{len(rows):,} rows exported".replace(",", " "), type="positive")
 
     for element in (rooms, sensors, period):
         element.on_value_change(lambda: refresh())
+
     ui.timer(0.2, refresh, once=True)
     ui.timer(5.0, lambda: refresh() if auto.value else None)

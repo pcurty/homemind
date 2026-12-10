@@ -28,31 +28,42 @@ class AiDatabase:
         try:
             if self._conn is None or self._conn.closed:
                 self._conn = psycopg.connect(self.url, autocommit=True, connect_timeout=5, row_factory=dict_row)
+
             with self._conn.cursor() as cur:
                 cur.execute(sql, params or {})
+
                 rows = cur.fetchall() if fetch else []
+
             self.connected = True
+
             return rows
         except psycopg.Error as exc:
             # Log every failed query, but a down database only once until it comes back.
             if self.connected or not isinstance(exc, psycopg.OperationalError):
                 log.warning("database error: %s", exc)
+
             self.connected = False
+
             if self._conn is not None and not self._conn.closed:
                 self._conn.close()
+
             self._conn = None
+
             return None
 
     def query(self, sql: str, params: dict[str, Any] | None = None) -> list[dict[str, Any]] | None:
         """Read-only query for the assistant tools; None when the database is unavailable."""
+
         return self._execute(sql, params, fetch=True)
 
     def load_history(self, hours: float) -> list[dict[str, Any]]:
         """Recent readings (simulated time), so that the model can be trained right after a restart."""
+
         sql = (
             f"SELECT room, sensor, {_ms('ts')} AS ts, value FROM readings "
             "WHERE ts >= (SELECT max(last_seen) FROM sensors) - make_interval(secs => %(h)s * 3600) ORDER BY ts"
         )
+
         return self._execute(sql, {"h": hours}, fetch=True) or []
 
     def close_dangling_alerts(self, now_ms: int) -> None:
@@ -100,6 +111,8 @@ class AiDatabase:
             {"since": since_ms},
             fetch=True,
         )
+
         if truths is None or alerts is None:
             return None
+
         return truths, alerts

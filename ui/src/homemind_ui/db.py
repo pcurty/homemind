@@ -18,12 +18,17 @@ MAX_CHART_POINTS = 600
 
 def _filters(rooms: Sequence[str], sensors: Sequence[str]) -> tuple[str, dict[str, Any]]:
     clauses, params = ["ts >= %(start)s", "ts <= %(end)s"], {}
+
     if rooms:
         clauses.append("room = ANY(%(rooms)s)")
+
         params["rooms"] = list(rooms)
+
     if sensors:
         clauses.append("sensor = ANY(%(sensors)s)")
+
         params["sensors"] = list(sensors)
+
     return " AND ".join(clauses), params
 
 
@@ -33,16 +38,19 @@ def readings_sql(rooms: Sequence[str], sensors: Sequence[str], limit: int) -> tu
     sql = (
         f"SELECT ts, room, sensor, device_id, value, unit FROM readings WHERE {where} ORDER BY ts DESC LIMIT %(limit)s"
     )
+
     return sql, params
 
 
 def count_sql(rooms: Sequence[str], sensors: Sequence[str]) -> tuple[str, dict[str, Any]]:
     where, params = _filters(rooms, sensors)
+
     return f"SELECT count(*) AS n FROM readings WHERE {where}", params
 
 
 def bucket_seconds(span: timedelta, max_points: int = MAX_CHART_POINTS, minimum: int = 30) -> int:
     """Aggregation step that keeps a chart under `max_points` per series (never finer than the sensor period)."""
+
     return max(minimum, int(span.total_seconds() // max_points) + 1)
 
 
@@ -51,12 +59,14 @@ def series_sql(rooms: Sequence[str], sensor: str, binary: bool) -> tuple[str, di
 
     Binary sensors keep the maximum of each bucket: a short motion or door event must stay visible.
     """
+
     where, params = _filters(rooms, [sensor])
     agg = "max(value)" if binary else "avg(value)"
     sql = (
         "SELECT date_bin(make_interval(secs => %(bucket)s), ts, TIMESTAMPTZ '2000-01-01') AS t, room, "
         f"{agg} AS v FROM readings WHERE {where} GROUP BY 1, 2 ORDER BY 1"
     )
+
     return sql, params
 
 
@@ -80,17 +90,24 @@ class Database:
         try:
             async with self.pool.connection(timeout=5) as conn, conn.cursor(row_factory=dict_row) as cur:
                 await cur.execute(sql, params or {})
+
                 rows = await cur.fetchall()
+
             self.last_error = None
+
             return rows
         except Exception as exc:  # The UI must keep running whatever happens to the database.
             self.last_error = f"{type(exc).__name__}: {exc}"
+
             log.warning("database query failed: %s", self.last_error)
+
             return None
 
     async def sim_now(self) -> datetime | None:
         """Latest simulated instant known to the database (from the series catalogue, not a table scan)."""
+
         rows = await self.fetch("SELECT max(last_seen) AS t FROM sensors")
+
         return rows[0]["t"] if rows else None
 
     async def row_count(self) -> int | None:
@@ -98,9 +115,12 @@ class Database:
         if self._approximate is not False:
             rows = await self.fetch("SELECT approximate_row_count('readings') AS n")
             self._approximate = rows is not None
+
             if rows is not None:
                 return int(rows[0]["n"])
+
         rows = await self.fetch("SELECT count(*) AS n FROM readings")
+
         return int(rows[0]["n"]) if rows else None
 
     async def catalog(self) -> list[dict[str, Any]]:

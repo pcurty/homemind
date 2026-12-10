@@ -51,41 +51,56 @@ def text_tool_calls(content: str | None, names: set[str]) -> list[dict[str, Any]
     """
     if not content:
         return []
+
     text = content.strip()
+
     if m := JSON_BLOCK.match(text):
         text = m.group(1)
+
     items: list[Any] = []
     decoder, pos = json.JSONDecoder(), 0
+
     # Models also emit several objects one after the other (one per line) instead of a JSON list.
     while pos < len(text):
         while pos < len(text) and text[pos] in " \t\r\n,":
             pos += 1
+
         if pos >= len(text):
             break
+
         try:
             data, pos = decoder.raw_decode(text, pos)
         except ValueError:
             return []
+
         items.extend(data if isinstance(data, list) else [data])
+
     calls = []
+
     for item in items:
         if isinstance(item, dict) and item.get("name") in names:
             args = item.get("arguments", item.get("parameters", {}))
+
             calls.append({"name": item["name"], "arguments": args if isinstance(args, dict) else {}})
+
     return calls
 
 
 def structured_tool_calls(message: dict[str, Any]) -> list[dict[str, Any]]:
     calls = []
+
     for call in message.get("tool_calls") or []:
         fn = call.get("function", {})
         args = fn.get("arguments") or {}
+
         if isinstance(args, str):
             try:
                 args = json.loads(args) if args.strip() else {}
             except ValueError:
                 args = {}
+
         calls.append({"id": call.get("id"), "name": fn.get("name", ""), "arguments": args})
+
     return calls
 
 
@@ -105,21 +120,27 @@ class Assistant:
         t0 = time.perf_counter()
         names = {t["name"] for t in TOOL_SPECS}
         messages: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT}]
+
         for turn in (history or [])[-6:]:
             if turn.get("role") in {"user", "assistant"} and turn.get("content"):
                 messages.append({"role": turn["role"], "content": str(turn["content"])[:1500]})
+
         messages.append({"role": "user", "content": question})
 
         result = AssistantAnswer("")
         seen: set[str] = set()
+
         for result.rounds in range(1, MAX_ROUNDS + 1):
             message = self.client.complete(messages, TOOL_SPECS)
             calls = structured_tool_calls(message)
             from_text = not calls
+
             if from_text:
                 calls = text_tool_calls(message.get("content"), names)
+
             # A model repeating the exact same calls is stuck: make it answer with what it has.
             signature = json.dumps(calls, sort_keys=True, default=str)
+
             if not calls and not result.trace and result.rounds == 1:
                 # Small local models sometimes answer from imagination: refuse once and ask for tools.
                 messages += [
@@ -127,9 +148,12 @@ class Assistant:
                     {"role": "user", "content": NUDGE},
                 ]
                 continue
+
             if not calls or signature in seen:
                 result.answer = (message.get("content") or "").strip() if not calls else ""
+
                 break
+
             seen.add(signature)
             if from_text:
                 messages.append({"role": "assistant", "content": message.get("content") or ""})
@@ -141,19 +165,27 @@ class Assistant:
                         "tool_calls": message.get("tool_calls"),
                     }
                 )
+
             for i, call in enumerate(calls):
                 output, ms = timed_call(self.tools, call["name"], call["arguments"])
                 trace = ToolTrace(call["name"], call["arguments"], output, round(ms, 1))
+
                 result.trace.append(trace)
                 if on_tool:
                     on_tool(trace)
+
                 content = json.dumps(output, ensure_ascii=False, separators=(",", ":"), default=str)
+
                 if from_text:
                     messages.append({"role": "user", "content": f"Result of {call['name']}: {content}"})
                 else:
                     messages.append({"role": "tool", "tool_call_id": call.get("id") or f"call_{i}", "content": content})
+
         if not result.answer:
             messages.append({"role": "user", "content": "Now answer the question with the data above, without tools."})
+
             result.answer = (self.client.complete(messages, []).get("content") or "").strip()
+
         result.duration_ms = round((time.perf_counter() - t0) * 1000, 1)
+
         return result

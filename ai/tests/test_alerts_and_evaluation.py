@@ -17,10 +17,13 @@ def det(t: str = "window_open", room: str = "kitchen", start: int = T0) -> Detec
 def test_alert_lifecycle() -> None:
     m = AlertManager(close_after_ms=15 * MINUTE_MS)
     events = m.update([det()], T0 + MINUTE_MS)
+
     assert [e for e, _ in events] == ["opened"]
     assert m.update([det()], T0 + 5 * MINUTE_MS) == []  # Still open: no duplicate.
     assert m.update([], T0 + 10 * MINUTE_MS) == []
+
     events = m.update([], T0 + 21 * MINUTE_MS)
+
     assert [e for e, _ in events] == ["closed"]
     assert events[0][1].end_ms == T0 + 5 * MINUTE_MS
 
@@ -48,6 +51,7 @@ def test_evaluation_metrics() -> None:
         alert("a4", "intrusion", "entrance", now - 3 * MINUTE_MS),  # Early but correct: not a false alarm.
     ]
     m = evaluate(truths, alerts, now)
+
     assert m.detected_truth == 2 and m.missed_truth == 1
     assert m.recall == 2 / 3
     assert m.precision == 3 / 4
@@ -60,27 +64,37 @@ def test_evaluation_metrics() -> None:
 def test_unusual_behaviour_matches_any_problem_in_its_room() -> None:
     truths = [truth("f", "fridge_failure", "kitchen", T0, T0 + HOUR_MS)]
     m = evaluate(truths, [alert("u", "unusual_behaviour", "kitchen", T0 + 20 * MINUTE_MS)], T0 + 3 * HOUR_MS)
+
     assert m.recall == 1.0 and m.precision == 1.0
 
 
 def test_empty_inputs_give_undefined_metrics() -> None:
     m = evaluate([], [], T0)
+
     assert m.precision is None and m.recall is None and m.f1 is None
 
 
 def test_isolation_forest_flags_an_unseen_behaviour() -> None:
     rng = random.Random(0)
     pts = []
+
     for m in range(0, 2 * 24 * 60):
         hour = (m / 60) % 24
+
         pts.append((T0 + m * MINUTE_MS, round(20 + 0.5 * (hour > 7) + rng.gauss(0, 0.1), 1)))
+
     s = {"kitchen/temperature": Series("kitchen/temperature", deque(pts, maxlen=12_000))}
     model = AnomalyModel(min_history_h=6, history_days=2)
     now = pts[-1][0]
+
     assert model.maybe_train(s, now)
+
     normal = model.scores(s, now)["kitchen/temperature"]
     crash = [(now + m * MINUTE_MS, round(20 - 0.25 * m, 1)) for m in range(1, 31)]
+
     s["kitchen/temperature"].points.extend(crash)
+
     abnormal = model.scores(s, now + 30 * MINUTE_MS)["kitchen/temperature"]
+
     assert abnormal > normal + 0.1
     assert abnormal >= model.models["kitchen/temperature"].threshold

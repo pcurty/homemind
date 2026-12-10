@@ -43,6 +43,7 @@ class HouseSnapshot:
         """Simulated time in the house's time zone."""
         if self.sim_ms is None:
             return None
+
         return datetime.fromtimestamp(self.sim_ms / 1000, tz=UTC).astimezone(HOUSE_TZ)
 
 
@@ -56,22 +57,29 @@ def _value(data: Any) -> Any:
 
 def build_snapshot(buffer: FeedBuffer) -> HouseSnapshot:
     """Latest known state of every sensor, grouped by room. Only real sensor topics are used."""
+
     rooms: dict[str, RoomView] = {}
+
     for stats in buffer.topics():
         parts = stats.topic.split("/")
+
         if len(parts) != 3 or parts[1].startswith("_") or parts[1] in NON_ROOM_LOCATIONS:
             continue
+
         room = rooms.setdefault(parts[1], RoomView(parts[1]))
         value = _value(stats.last_data)
+
         if parts[2] in {"temperature", "humidity"} and isinstance(value, int | float) and not isinstance(value, bool):
             setattr(room, parts[2], float(value))
         elif parts[2] in {"motion", "heater", "door", "alarm"} and isinstance(value, bool):
             setattr(room, parts[2], value)
+
         if parts[2] == "temperature":
             room.temperature_history = buffer.history(stats.topic)
 
     def number(topic: str) -> float | None:
         value = _value(buffer.last_data(topic))
+
         return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else None
 
     return HouseSnapshot(
@@ -90,17 +98,21 @@ def sparkline_svg(points: list[tuple[int, float]], width: int = 160, height: int
     """Tiny inline SVG line chart (no axes); cheaper than a chart widget per tile."""
     if len(points) < 2:
         return f'<svg width="{width}" height="{height}"></svg>'
+
     xs = [p[0] for p in points]
     ys = [p[1] for p in points]
     x0, x1 = min(xs), max(xs)
     y0, y1 = min(ys), max(ys)
+
     if y1 - y0 < 1e-9:
         y0, y1 = y0 - 1, y1 + 1
+
     span = max(x1 - x0, 1)
     coords = " ".join(
         f"{(x - x0) / span * (width - 2) + 1:.1f},{height - 2 - (y - y0) / (y1 - y0) * (height - 4):.1f}"
         for x, y in points
     )
+
     return (
         f'<svg width="{width}" height="{height}" viewBox="0 0 {width} {height}">'
         f'<polyline fill="none" stroke="{color}" stroke-width="1.6" stroke-linejoin="round" points="{coords}"/></svg>'
@@ -111,7 +123,9 @@ def temperature_color(temp: float | None) -> str:
     """Blue (cold) to orange (warm) between 15 °C and 23 °C."""
     if temp is None:
         return "#64748b"
+
     t = min(max((temp - 15.0) / 8.0, 0.0), 1.0)
     cold, warm = (56, 189, 248), (251, 146, 60)
     r, g, b = (round(c + (w - c) * t) for c, w in zip(cold, warm, strict=True))
+
     return f"#{r:02x}{g:02x}{b:02x}"
