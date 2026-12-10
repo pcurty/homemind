@@ -25,8 +25,7 @@ public:
 
     /// Blocks until connected, retrying every `retry` while `keep_trying()` returns true.
     /// After the first success, paho reconnects automatically.
-    bool connect(const std::function<bool()>& keep_trying,
-                 std::chrono::seconds retry = std::chrono::seconds(2));
+    bool connect(const std::function<bool()>& keep_trying, std::chrono::seconds retry = std::chrono::seconds(2));
     void disconnect();
 
     bool publish(std::string_view topic, std::string_view payload, int qos = 0, bool retain = false) override;

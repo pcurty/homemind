@@ -21,21 +21,21 @@ struct RoomConfig {
     double volume_m3{40.0};
     double initial_temp_c{19.0};
     double initial_rh{45.0};
-    double tau_h{10.0};          ///< Thermal time constant, windows closed.
-    double tau_window_h{0.5};    ///< Same with a window wide open.
-    double c_per_kwh{1.6};       ///< °C/h gained per kW of heat input.
-    double heater_kw{1.5};       ///< Electric radiator; 0 = unheated room.
+    double tau_h{10.0};        ///< Thermal time constant, windows closed.
+    double tau_window_h{0.5};  ///< Same with a window wide open.
+    double c_per_kwh{1.6};     ///< °C/h gained per kW of heat input.
+    double heater_kw{1.5};     ///< Electric radiator; 0 = unheated room.
     double comfort_c{20.0};
     double night_c{17.5};
     double away_c{16.0};
     double hysteresis_c{0.6};
-    double tau_vent_h{2.0};      ///< Air renewal time constant (VMC), windows closed.
+    double tau_vent_h{2.0};  ///< Air renewal time constant (VMC), windows closed.
     double tau_vent_window_h{0.15};
 };
 
 struct OccupantConfig {
-    double pir_hold_s{60.0};        ///< PIR output stays high this long after the last trigger (HC-SR501-like).
-    double trips_per_hour{1.2};     ///< Short visits to another room while awake at home.
+    double pir_hold_s{60.0};     ///< PIR output stays high this long after the last trigger (HC-SR501-like).
+    double trips_per_hour{1.2};  ///< Short visits to another room while awake at home.
 };
 
 struct HouseConfig {
@@ -87,8 +87,8 @@ struct IntruderState {
 /// The simulated house. Sensors keep references to its rooms: it must not be moved after construction.
 class House {
 public:
-    House(HouseConfig config, std::vector<RoomConfig> rooms, std::unique_ptr<IOutdoorModel> outdoor,
-          std::uint32_t seed, std::int64_t start_ms);
+    House(HouseConfig config, std::vector<RoomConfig> rooms, std::unique_ptr<IOutdoorModel> outdoor, std::uint32_t seed,
+          std::int64_t start_ms);
     House(const House&) = delete;
     House& operator=(const House&) = delete;
 

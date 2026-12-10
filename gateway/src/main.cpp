@@ -23,15 +23,19 @@ using namespace homemind::gateway;
 using namespace std::chrono_literals;
 
 std::atomic<bool> g_stop{false};
-void on_signal(int) { g_stop.store(true); }
+void on_signal(int) {
+    g_stop.store(true);
+}
 
 std::string env_or(const char* name, const std::string& fallback) {
     const char* v = std::getenv(name);
+
     return v && *v ? v : fallback;
 }
 
 std::int64_t now_ms() {
     using namespace std::chrono;
+
     return duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count();
 }
 
@@ -58,7 +62,9 @@ void writer_loop(DbWriter& db, BoundedQueue<Item>& queue, Stats& stats, std::siz
             stats.db_connected = db.ensure_connected();
             continue;
         }
+
         const auto t0 = std::chrono::steady_clock::now();
+
         try {
             db.write(batch);
         } catch (const std::exception& e) {
@@ -69,11 +75,17 @@ void writer_loop(DbWriter& db, BoundedQueue<Item>& queue, Stats& stats, std::siz
             std::this_thread::sleep_for(2s);
             continue;
         }
+
         stats.db_connected = true;
-        const double write_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+
+        const double write_ms =
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
         const std::int64_t committed = now_ms();
+
         double latency_sum = 0;
+
         std::size_t readings = 0;
+
         for (const auto& item : batch) {
             if (const auto* r = std::get_if<ReadingRow>(&item)) {
                 latency_sum += static_cast<double>(committed - r->received_ms);
@@ -82,12 +94,16 @@ void writer_loop(DbWriter& db, BoundedQueue<Item>& queue, Stats& stats, std::siz
                 ++stats.truth_events;
             }
         }
+
         stats.inserted += readings;
+
         std::lock_guard lock(stats.batch_mutex);
+
         stats.last_batch_rows = batch.size();
         stats.last_batch_ms = write_ms;
         stats.latency_ms = readings ? latency_sum / static_cast<double>(readings) : 0.0;
     }
+
     // Flush what is still queued so that a clean shutdown loses nothing.
     batch.clear();
     queue.drain(batch, std::numeric_limits<std::size_t>::max(), std::chrono::milliseconds(0));
@@ -127,6 +143,7 @@ int main() {
                              .automatic_reconnect(1s, 30s)
                              .will(mqtt::message(status_topic, "offline", 1, true))
                              .finalize();
+
     client.set_connected_handler([&](const std::string&) {
         spdlog::info("MQTT connected to {}, subscribing to {}/#", uri, prefix);
         client.subscribe(prefix + "/#", 0);
@@ -136,6 +153,7 @@ int main() {
         const std::string& topic = msg->get_topic();
         const std::int64_t received = now_ms();
         std::string error;
+
         if (topic == truth_topic) {
             if (auto row = parse_truth_event(msg->get_payload_str(), &error)) {
                 ++stats.received;
@@ -146,12 +164,16 @@ int main() {
                 ++stats.rejected;
                 spdlog::warn("rejected truth event: {}", error);
             }
+
             return;
         }
+
         const auto sensor_topic = parse_sensor_topic(topic, prefix);
+
         if (!sensor_topic) {
             return;  // Internal topics (simulator state, AI output...) are not sensor data.
         }
+
         ++stats.received;
         if (auto row = parse_reading(*sensor_topic, msg->get_payload_str(), received, &error)) {
             if (!queue.push(std::move(*row))) {
@@ -180,11 +202,15 @@ int main() {
     std::uint64_t prev_received = 0, prev_inserted = 0;
     auto prev = std::chrono::steady_clock::now();
     auto next_log = prev + 10s;
+
     while (!g_stop.load()) {
         std::this_thread::sleep_for(1s);
+
         const auto now = std::chrono::steady_clock::now();
         const double dt = std::chrono::duration<double>(now - prev).count();
+
         prev = now;
+
         const std::uint64_t received = stats.received, inserted = stats.inserted;
         nlohmann::json j = {
             {"wall_ts", now_ms()},
@@ -199,12 +225,14 @@ int main() {
             {"rate_in", static_cast<double>(received - prev_received) / dt},
             {"rate_db", static_cast<double>(inserted - prev_inserted) / dt},
         };
+
         {
             std::lock_guard lock(stats.batch_mutex);
             j["last_batch_rows"] = stats.last_batch_rows;
             j["last_batch_ms"] = stats.last_batch_ms;
             j["latency_ms"] = stats.latency_ms;
         }
+
         prev_received = received;
         prev_inserted = inserted;
         if (client.is_connected()) {
@@ -213,6 +241,7 @@ int main() {
             } catch (const mqtt::exception&) {
             }
         }
+
         if (now >= next_log) {
             next_log = now + 10s;
             spdlog::info("received={} inserted={} rejected={} queue={} db={} latency={:.0f}ms", received, inserted,
@@ -227,6 +256,8 @@ int main() {
         client.disconnect()->wait_for(2s);
     } catch (const mqtt::exception&) {
     }
+
     spdlog::info("gateway stopped ({} rows inserted)", stats.inserted.load());
+
     return EXIT_SUCCESS;
 }

@@ -33,8 +33,8 @@ struct RoutineBlock {
 };
 
 struct RoutineConfig {
-    double daily_shift_min{30.0};      ///< The whole day moves by U(-x, +x): nobody wakes up at 07:00:00 sharp.
-    double boundary_jitter_min{6.0};   ///< Extra per-transition noise (std dev).
+    double daily_shift_min{30.0};     ///< The whole day moves by U(-x, +x): nobody wakes up at 07:00:00 sharp.
+    double boundary_jitter_min{6.0};  ///< Extra per-transition noise (std dev).
     double unexpected_outing_prob{0.25};
     double weekend_outing_prob{0.6};
 };

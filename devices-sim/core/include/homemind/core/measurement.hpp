@@ -23,6 +23,7 @@ inline double quantize(double value, double resolution) {
     if (resolution <= 0.0) {
         return value;
     }
+
     return std::round(value / resolution) * resolution;
 }
 

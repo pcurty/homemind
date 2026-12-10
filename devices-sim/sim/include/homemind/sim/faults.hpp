@@ -22,20 +22,26 @@ public:
 
     std::optional<core::Reading> poll(std::int64_t now_ms) override {
         auto reading = inner_->poll(now_ms);
+
         if (!reading) {
             return std::nullopt;
         }
+
         switch (fault_) {
             case SensorFault::Silent: return std::nullopt;
             case SensorFault::Stuck:
                 if (!frozen_) {
                     frozen_ = last_value_.value_or(reading->value);
                 }
+
                 reading->value = *frozen_;
+
                 return reading;
             case SensorFault::None: break;
         }
+
         last_value_ = reading->value;
+
         return reading;
     }
 
@@ -45,6 +51,7 @@ public:
             frozen_.reset();
         }
     }
+
     [[nodiscard]] SensorFault fault() const { return fault_; }
 
 private:

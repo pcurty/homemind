@@ -7,6 +7,7 @@ using namespace homemind::app;
 
 TEST(Config, ShippedConfigIsValid) {
     const AppConfig cfg = load_config(std::string(HOMEMIND_CONFIG_DIR) + "/config.yaml");
+
     EXPECT_EQ(cfg.rooms.size(), 4u);
     EXPECT_EQ(cfg.devices.size(), 6u);
     EXPECT_EQ(cfg.devices.back().location, "meter");

@@ -14,6 +14,7 @@ std::int64_t utc(int y, int mo, int d, int h, int mi = 0) {
 
 TEST(TimeZone, EuDaylightSavingBoundaries2026) {
     const TimeZone paris{};
+
     EXPECT_DOUBLE_EQ(paris.offset_h(utc(2026, 3, 29, 0, 59)), 1.0);
     EXPECT_DOUBLE_EQ(paris.offset_h(utc(2026, 3, 29, 1, 0)), 2.0);
     EXPECT_DOUBLE_EQ(paris.offset_h(utc(2026, 10, 25, 0, 59)), 2.0);
@@ -23,6 +24,7 @@ TEST(TimeZone, EuDaylightSavingBoundaries2026) {
 
 TEST(TimeZone, LocalTimeAndWeekday) {
     const LocalTime t = to_local(utc(2026, 12, 6, 23, 30), TimeZone{});
+
     EXPECT_EQ(t.date.day, 7);  // 00:30 local the next day
     EXPECT_EQ(t.weekday, 0);   // Monday
     EXPECT_NEAR(t.hour, 0.5, 1e-9);
@@ -33,6 +35,7 @@ TEST(TimeZone, LocalTimeAndWeekday) {
 TEST(TimeZone, CivilRoundTrip) {
     for (std::int64_t d = -1000; d < 30000; d += 37) {
         const CivilDate c = civil_from_days(d);
+
         EXPECT_EQ(days_from_civil(c.year, c.month, c.day), d);
     }
 }
@@ -45,6 +48,7 @@ TEST(TimeUtils, HourRangeAcrossMidnight) {
 
 TEST(SyntheticOutdoor, PeaksAtPeakHourAndHumidityOpposes) {
     SyntheticOutdoor out({6.0, 4.0, 15.0, 80.0, 10.0}, TimeZone{0.0, false});
+
     EXPECT_NEAR(out.at(15 * kMsPerHour).temperature_c, 10.0, 1e-9);
     EXPECT_NEAR(out.at(15 * kMsPerHour).humidity_pct, 70.0, 1e-9);
     EXPECT_NEAR(out.at(3 * kMsPerHour).temperature_c, 2.0, 1e-9);
@@ -52,6 +56,7 @@ TEST(SyntheticOutdoor, PeaksAtPeakHourAndHumidityOpposes) {
 
 TEST(RealWeather, InterpolatesInsideAndFallsBackOutside) {
     RealWeatherOutdoor w({6.0, 4.0, 15.0, 80.0, 10.0}, TimeZone{0.0, false});
+
     EXPECT_FALSE(w.has_data());
     EXPECT_EQ(w.source(0), "synthetic");
     w.set_series({{0, 2.0, 90.0}, {kMsPerHour, 4.0, 80.0}});
@@ -63,9 +68,12 @@ TEST(RealWeather, InterpolatesInsideAndFallsBackOutside) {
 
 TEST(RealWeather, NoJumpWhenLeavingTheForecast) {
     RealWeatherOutdoor w({6.0, 4.0, 15.0, 80.0, 10.0}, TimeZone{0.0, false});
+
     w.set_series({{0, -3.0, 90.0}, {kMsPerHour, -3.0, 90.0}});
+
     const double at_edge = w.at(kMsPerHour).temperature_c;
     const double just_after = w.at(kMsPerHour + kMsPerMinute).temperature_c;
+
     EXPECT_NEAR(at_edge, just_after, 0.2);
 }
 
@@ -73,6 +81,7 @@ TEST(OpenMeteo, ParsesHourlyUnixtimeAndSkipsNulls) {
     const std::string body = R"({"hourly":{"time":[1796342400,1796346000,1796349600],
         "temperature_2m":[5.3,null,5.7],"relative_humidity_2m":[93,92,91]}})";
     const auto samples = homemind::app::parse_open_meteo(body);
+
     ASSERT_EQ(samples.size(), 2u);
     EXPECT_EQ(samples[0].ts_ms, 1796342400000);
     EXPECT_DOUBLE_EQ(samples[1].temperature_c, 5.7);
@@ -86,6 +95,7 @@ TEST(OpenMeteo, RejectsMalformedResponses) {
 
 TEST(OpenMeteo, UrlTargetsLyon) {
     const auto url = homemind::app::open_meteo_url({});
+
     EXPECT_NE(url.find("latitude=45.7600"), std::string::npos);
     EXPECT_NE(url.find("timeformat=unixtime"), std::string::npos);
 }

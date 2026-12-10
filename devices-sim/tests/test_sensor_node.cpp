@@ -16,6 +16,7 @@ struct FakeTransport final : ITransport {
         std::string topic;
         std::string payload;
     };
+
     std::vector<Msg> sent;
     bool online{true};
 
@@ -23,20 +24,25 @@ struct FakeTransport final : ITransport {
         if (!online) {
             return false;
         }
+
         sent.push_back({std::string(topic), std::string(payload)});
+
         return true;
     }
+
     bool is_connected() const override { return online; }
 };
 
 class ScriptedSensor final : public SensorBase {
 public:
-    ScriptedSensor(PublishPolicy policy, Value* source) : SensorBase("dev-1", "home/test/x", "u", policy), src_(source) {}
+    ScriptedSensor(PublishPolicy policy, Value* source)
+        : SensorBase("dev-1", "home/test/x", "u", policy), src_(source) {}
     int measures{0};
 
 protected:
     Value measure(std::int64_t) override {
         ++measures;
+
         return *src_;
     }
 
@@ -49,6 +55,7 @@ private:
 TEST(SensorBase, PeriodicPublishesFirstThenEveryPeriod) {
     Value v = 1.0;
     ScriptedSensor s({1000, false}, &v);
+
     EXPECT_TRUE(s.poll(0));
     EXPECT_FALSE(s.poll(500));
     EXPECT_FALSE(s.poll(999));
@@ -61,10 +68,13 @@ TEST(SensorBase, PeriodicPublishesFirstThenEveryPeriod) {
 TEST(SensorBase, OnChangePublishesImmediatelyAndHeartbeats) {
     Value v = false;
     ScriptedSensor s({10'000, true}, &v);
+
     EXPECT_TRUE(s.poll(0));
     EXPECT_FALSE(s.poll(100));
     v = true;
+
     auto r = s.poll(200);
+
     ASSERT_TRUE(r);
     EXPECT_EQ(std::get<bool>(r->value), true);
     EXPECT_EQ(r->ts_ms, 200);
@@ -76,6 +86,7 @@ TEST(SensorNode, PublishesJsonOnSensorTopic) {
     FakeTransport transport;
     Value v = 21.5;
     SensorNode node(transport);
+
     node.add_sensor(std::make_unique<ScriptedSensor>(PublishPolicy{1000, false}, &v));
 
     EXPECT_EQ(node.poll(0), 1u);
@@ -87,9 +98,12 @@ TEST(SensorNode, PublishesJsonOnSensorTopic) {
 
 TEST(SensorNode, CountsDroppedReadingsWhenOffline) {
     FakeTransport transport;
+
     transport.online = false;
+
     Value v = 1.0;
     SensorNode node(transport);
+
     node.add_sensor(std::make_unique<ScriptedSensor>(PublishPolicy{1000, false}, &v));
 
     EXPECT_EQ(node.poll(0), 0u);

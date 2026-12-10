@@ -13,8 +13,11 @@ public:
         if (paused_ || wall_dt_s <= 0) {
             return 0.0;
         }
+
         const double sim_dt_s = wall_dt_s * speed_;
+
         now_ms_ += sim_dt_s * 1000.0;
+
         return sim_dt_s;
     }
 
