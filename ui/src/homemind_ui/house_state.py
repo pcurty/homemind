@@ -108,15 +108,9 @@ def sparkline_svg(points: list[tuple[int, float]], width: int = 160, height: int
         y0, y1 = y0 - 1, y1 + 1
 
     span = max(x1 - x0, 1)
-    coords = " ".join(
-        f"{(x - x0) / span * (width - 2) + 1:.1f},{height - 2 - (y - y0) / (y1 - y0) * (height - 4):.1f}"
-        for x, y in points
-    )
+    coords = " ".join(f"{(x - x0) / span * (width - 2) + 1:.1f},{height - 2 - (y - y0) / (y1 - y0) * (height - 4):.1f}" for x, y in points)
 
-    return (
-        f'<svg width="{width}" height="{height}" viewBox="0 0 {width} {height}">'
-        f'<polyline fill="none" stroke="{color}" stroke-width="1.6" stroke-linejoin="round" points="{coords}"/></svg>'
-    )
+    return f'<svg width="{width}" height="{height}" viewBox="0 0 {width} {height}"><polyline fill="none" stroke="{color}" stroke-width="1.6" stroke-linejoin="round" points="{coords}"/></svg>'
 
 
 def temperature_color(temp: float | None) -> str:

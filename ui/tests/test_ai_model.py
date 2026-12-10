@@ -11,20 +11,14 @@ def row(i: str, t: str, room: str, start: datetime, end: datetime | None, **kw) 
 
 def test_lanes_pair_truth_and_ai_per_room() -> None:
     truths = [row("t1", "window_open", "kitchen", T, T + timedelta(minutes=30))]
-    alerts = [
-        row("a1", "window_open", "kitchen", T, None, detected_ts=T),
-        row("a2", "intrusion", "entrance", T, None, detected_ts=T),
-    ]
+    alerts = [row("a1", "window_open", "kitchen", T, None, detected_ts=T), row("a2", "intrusion", "entrance", T, None, detected_ts=T)]
 
     assert lanes_for(truths, alerts) == ["entrance · AI", "entrance · truth", "kitchen · AI", "kitchen · truth"]
 
 
 def test_timeline_separates_correct_and_false_alerts() -> None:
     truths = [row("t1", "window_open", "kitchen", T, T + timedelta(minutes=30))]
-    alerts = [
-        row("a1", "window_open", "kitchen", T, T + timedelta(minutes=20), detected_ts=T + timedelta(minutes=5)),
-        row("a2", "window_open", "bedroom", T, None, detected_ts=T),
-    ]
+    alerts = [row("a1", "window_open", "kitchen", T, T + timedelta(minutes=20), detected_ts=T + timedelta(minutes=5)), row("a2", "window_open", "bedroom", T, None, detected_ts=T)]
     opts = timeline_options(truths, alerts, {"a2"}, T + timedelta(hours=1))
     series = {s["name"]: s for s in opts["series"]}
 

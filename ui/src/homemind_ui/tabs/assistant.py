@@ -15,12 +15,7 @@ ASK_TOPIC = "home/_assistant/ask"
 EVENTS_TOPIC = "home/_assistant/events"
 TIMEOUT_S = 240.0  # A local model may need to load into memory on the first question.
 MAX_RESULT_CHARS = 2500
-SUGGESTIONS = [
-    "Why is the kitchen getting cold?",
-    "Is anything unusual happening right now?",
-    "How much electricity did the house use in the last 24 hours?",
-    "Which room is the warmest?",
-]
+SUGGESTIONS = ["Why is the kitchen getting cold?", "Is anything unusual happening right now?", "How much electricity did the house use in the last 24 hours?", "Which room is the warmest?"]
 
 _CSS = """
 .hm-chat { max-width: 980px; width: 100%; margin: 0 auto; }
@@ -64,11 +59,7 @@ def build(feed: MqttFeed) -> None:
     with ui.column().classes("hm-chat gap-3"):
         with ui.card().classes("hm-card p-4 w-full gap-1"):
             ui.label("Ask the house").classes("hm-section-title")
-            ui.label(
-                "A language model answers using read-only tools on the database and the AI's results. Every tool "
-                "call, its arguments and the exact data returned are shown under each answer: nothing is hidden, "
-                "and the model has no other source of facts."
-            ).classes("hm-muted text-sm")
+            ui.label("A language model answers using read-only tools on the database and the AI's results. Every tool call, its arguments and the exact data returned are shown under each answer: nothing is hidden, and the model has no other source of facts.").classes("hm-muted text-sm")
 
         messages = ui.column().classes("w-full gap-2")
 
@@ -76,12 +67,7 @@ def build(feed: MqttFeed) -> None:
             for s in SUGGESTIONS:
                 ui.button(s, on_click=lambda s=s: ask(s)).props("outline dense no-caps rounded").classes("hm-suggest")
         with ui.row().classes("w-full items-center gap-2 no-wrap"):
-            question = (
-                ui.input(placeholder="Ask anything about the house (English or French)…")
-                .props("outlined dense dark clearable")
-                .classes("flex-1")
-                .on("keydown.enter", lambda: ask(None))
-            )
+            question = ui.input(placeholder="Ask anything about the house (English or French)…").props("outlined dense dark clearable").classes("flex-1").on("keydown.enter", lambda: ask(None))
             send = ui.button(icon="send", on_click=lambda: ask(None)).props("unelevated round")
 
     async def ask(text: str | None) -> None:
@@ -134,9 +120,7 @@ def build(feed: MqttFeed) -> None:
                         status.set_text(f"called {data.get('name')}…")
                         with trace:
                             with ui.column().classes("w-full gap-1 px-2 pb-2"):
-                                ui.label(
-                                    f"{calls}. {data.get('name')}  ·  {data.get('duration_ms', 0):.0f} ms"
-                                ).classes("hm-call-name")
+                                ui.label(f"{calls}. {data.get('name')}  ·  {data.get('duration_ms', 0):.0f} ms").classes("hm-call-name")
                                 ui.label("arguments").classes("hm-muted text-xs")
                                 ui.code(pretty(data.get("arguments", {})), language="json").classes("w-full text-xs")
                                 ui.label("data returned").classes("hm-muted text-xs")

@@ -7,15 +7,7 @@ from homemind_ai.store import MINUTE_MS
 
 # Detection families: an alert must name the right room and the right kind of problem to count.
 # The generic statistical alert matches any problem in its room.
-FAMILY = {
-    "window_open": "window",
-    "heating_window_open": "window",
-    "intrusion": "intrusion",
-    "stuck_sensor": "sensor",
-    "silent_sensor": "sensor",
-    "fridge_failure": "fridge",
-    "unusual_behaviour": "*",
-}
+FAMILY = {"window_open": "window", "heating_window_open": "window", "intrusion": "intrusion", "stuck_sensor": "sensor", "silent_sensor": "sensor", "fridge_failure": "fridge", "unusual_behaviour": "*"}
 EARLY_MS = 5 * MINUTE_MS  # An alert slightly before the truth start still counts (start estimates are coarse).
 GRACE_MS = 30 * MINUTE_MS  # Time left to the AI after a truth event ends (or starts, while it is ongoing).
 
@@ -125,16 +117,7 @@ def evaluate(truths: list[dict[str, Any]], alerts: list[dict[str, Any]], now: in
         fp_alerts=fp,
         detected_truth=detected,
         missed_truth=len(eligible) - detected,
-        per_type={
-            k: {
-                "truth": v.truth,
-                "detected": v.detected,
-                "alerts": v.alerts,
-                "true_alerts": v.true_alerts,
-                "mean_delay_min": sum(v.delays_min) / len(v.delays_min) if v.delays_min else None,
-            }
-            for k, v in sorted(per_type.items())
-        },
+        per_type={k: {"truth": v.truth, "detected": v.detected, "alerts": v.alerts, "true_alerts": v.true_alerts, "mean_delay_min": sum(v.delays_min) / len(v.delays_min) if v.delays_min else None} for k, v in sorted(per_type.items())},
         matches=match_map,
         false_alerts=[a["id"] for a in alerts if a["id"] not in matched_alerts],
     )

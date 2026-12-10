@@ -4,9 +4,7 @@ import pytest
 
 from homemind_ai.db import AiDatabase
 
-pytestmark = pytest.mark.skipif(
-    "HOMEMIND_TEST_DATABASE_URL" not in os.environ, reason="needs a database with the HomeMind schema"
-)
+pytestmark = pytest.mark.skipif("HOMEMIND_TEST_DATABASE_URL" not in os.environ, reason="needs a database with the HomeMind schema")
 
 
 def test_queries_run_against_a_real_database() -> None:

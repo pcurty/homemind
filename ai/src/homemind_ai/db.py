@@ -59,20 +59,13 @@ class AiDatabase:
     def load_history(self, hours: float) -> list[dict[str, Any]]:
         """Recent readings (simulated time), so that the model can be trained right after a restart."""
 
-        sql = (
-            f"SELECT room, sensor, {_ms('ts')} AS ts, value FROM readings "
-            "WHERE ts >= (SELECT max(last_seen) FROM sensors) - make_interval(secs => %(h)s * 3600) ORDER BY ts"
-        )
+        sql = f"SELECT room, sensor, {_ms('ts')} AS ts, value FROM readings WHERE ts >= (SELECT max(last_seen) FROM sensors) - make_interval(secs => %(h)s * 3600) ORDER BY ts"
 
         return self._execute(sql, {"h": hours}, fetch=True) or []
 
     def close_dangling_alerts(self, now_ms: int) -> None:
         """Alerts left open by a previous run cannot be followed anymore: close them at the current instant."""
-        self._execute(
-            "UPDATE alerts SET end_ts = GREATEST(start_ts, to_timestamp(%(now)s / 1000.0)), updated_at = now(), "
-            'details = details || \'{"closed_by": "restart"}\'::jsonb WHERE end_ts IS NULL',
-            {"now": now_ms},
-        )
+        self._execute('UPDATE alerts SET end_ts = GREATEST(start_ts, to_timestamp(%(now)s / 1000.0)), updated_at = now(), details = details || \'{"closed_by": "restart"}\'::jsonb WHERE end_ts IS NULL', {"now": now_ms})
 
     def upsert_alert(self, alert: Alert) -> None:
         self._execute(
@@ -82,35 +75,12 @@ class AiDatabase:
             "%(details)s::jsonb) "
             "ON CONFLICT (id) DO UPDATE SET end_ts = EXCLUDED.end_ts, score = EXCLUDED.score, "
             "message = EXCLUDED.message, details = EXCLUDED.details, updated_at = now()",
-            {
-                "id": alert.id,
-                "type": alert.type,
-                "room": alert.room,
-                "sensor": alert.sensor,
-                "start": alert.start_ms,
-                "detected": alert.detected_ms,
-                "end": alert.end_ms,
-                "score": alert.score,
-                "message": alert.message,
-                "details": json.dumps(alert.evidence, default=str),
-            },
+            {"id": alert.id, "type": alert.type, "room": alert.room, "sensor": alert.sensor, "start": alert.start_ms, "detected": alert.detected_ms, "end": alert.end_ms, "score": alert.score, "message": alert.message, "details": json.dumps(alert.evidence, default=str)},
         )
 
     def evaluation_data(self, since_ms: int) -> tuple[list[dict], list[dict]] | None:
-        truths = self._execute(
-            f"SELECT id, type, room, sensor, {_ms('start_ts')} AS start_ms, {_ms('end_ts')} AS end_ms "
-            "FROM truth_events WHERE start_ts >= to_timestamp(%(since)s / 1000.0) ORDER BY start_ts",
-            {"since": since_ms},
-            fetch=True,
-        )
-        alerts = self._execute(
-            f"SELECT id, type, room, sensor, {_ms('start_ts')} AS start_ms, "
-            f"{_ms('COALESCE(detected_ts, start_ts)')} AS detected_ms, {_ms('end_ts')} AS end_ms "
-            "FROM alerts WHERE COALESCE(detected_ts, start_ts) >= to_timestamp(%(since)s / 1000.0) "
-            "ORDER BY start_ts",
-            {"since": since_ms},
-            fetch=True,
-        )
+        truths = self._execute(f"SELECT id, type, room, sensor, {_ms('start_ts')} AS start_ms, {_ms('end_ts')} AS end_ms FROM truth_events WHERE start_ts >= to_timestamp(%(since)s / 1000.0) ORDER BY start_ts", {"since": since_ms}, fetch=True)
+        alerts = self._execute(f"SELECT id, type, room, sensor, {_ms('start_ts')} AS start_ms, {_ms('COALESCE(detected_ts, start_ts)')} AS detected_ms, {_ms('end_ts')} AS end_ms FROM alerts WHERE COALESCE(detected_ts, start_ts) >= to_timestamp(%(since)s / 1000.0) ORDER BY start_ts", {"since": since_ms}, fetch=True)
 
         if truths is None or alerts is None:
             return None

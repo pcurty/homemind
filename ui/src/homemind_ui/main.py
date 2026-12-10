@@ -13,13 +13,7 @@ from homemind_ui.tabs import ai, assistant, backstage, data, house
 log = logging.getLogger("homemind_ui")
 
 # (tab id, label, icon) — order of the tabs in the header.
-TABS = [
-    ("house", "House", "home"),
-    ("data", "Data", "table_chart"),
-    ("backstage", "Behind the scenes", "hub"),
-    ("ai", "AI / Alerts", "notifications_active"),
-    ("assistant", "Assistant", "forum"),
-]
+TABS = [("house", "House", "home"), ("data", "Data", "table_chart"), ("backstage", "Behind the scenes", "hub"), ("ai", "AI / Alerts", "notifications_active"), ("assistant", "Assistant", "forum")]
 DEFAULT_TAB = "house"
 
 
@@ -28,11 +22,7 @@ def build_root(feed: MqttFeed, db: Database) -> None:
     theme.apply_theme()
     ui.page_title("HomeMind")
 
-    with (
-        ui.header()
-        .classes("items-center px-6 py-2 gap-6")
-        .style(f"background: {theme.SURFACE}; border-bottom: 1px solid {theme.BORDER}")
-    ):
+    with ui.header().classes("items-center px-6 py-2 gap-6").style(f"background: {theme.SURFACE}; border-bottom: 1px solid {theme.BORDER}"):
         with ui.row().classes("items-center gap-2 no-wrap"):
             ui.icon("cottage", size="28px").classes("text-primary")
             with ui.column().classes("gap-0"):
@@ -69,17 +59,7 @@ def run() -> None:
     app.on_shutdown(feed.stop)
     app.on_shutdown(db.close)
 
-    ui.run(
-        root=lambda: build_root(feed, db),
-        host=settings.ui_host,
-        port=settings.ui_port,
-        title="HomeMind",
-        favicon="🏠",
-        dark=True,
-        reload=False,
-        show=False,
-        show_welcome_message=True,
-    )
+    ui.run(root=lambda: build_root(feed, db), host=settings.ui_host, port=settings.ui_port, title="HomeMind", favicon="🏠", dark=True, reload=False, show=False, show_welcome_message=True)
 
 
 if __name__ in {"__main__", "__mp_main__"}:

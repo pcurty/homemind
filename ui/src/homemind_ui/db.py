@@ -35,9 +35,7 @@ def _filters(rooms: Sequence[str], sensors: Sequence[str]) -> tuple[str, dict[st
 def readings_sql(rooms: Sequence[str], sensors: Sequence[str], limit: int) -> tuple[str, dict[str, Any]]:
     where, params = _filters(rooms, sensors)
     params["limit"] = limit
-    sql = (
-        f"SELECT ts, room, sensor, device_id, value, unit FROM readings WHERE {where} ORDER BY ts DESC LIMIT %(limit)s"
-    )
+    sql = f"SELECT ts, room, sensor, device_id, value, unit FROM readings WHERE {where} ORDER BY ts DESC LIMIT %(limit)s"
 
     return sql, params
 
@@ -62,10 +60,7 @@ def series_sql(rooms: Sequence[str], sensor: str, binary: bool) -> tuple[str, di
 
     where, params = _filters(rooms, [sensor])
     agg = "max(value)" if binary else "avg(value)"
-    sql = (
-        "SELECT date_bin(make_interval(secs => %(bucket)s), ts, TIMESTAMPTZ '2000-01-01') AS t, room, "
-        f"{agg} AS v FROM readings WHERE {where} GROUP BY 1, 2 ORDER BY 1"
-    )
+    sql = f"SELECT date_bin(make_interval(secs => %(bucket)s), ts, TIMESTAMPTZ '2000-01-01') AS t, room, {agg} AS v FROM readings WHERE {where} GROUP BY 1, 2 ORDER BY 1"
 
     return sql, params
 

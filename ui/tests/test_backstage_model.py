@@ -4,10 +4,7 @@ from homemind_ui.backstage_model import DbStats, flow_seconds, inject_command, i
 from homemind_ui.mqtt_feed import FeedBuffer
 from homemind_ui.tabs.backstage import format_value, matches_filter
 
-CATALOG = {
-    "heated_rooms": ["living_room", "kitchen"],
-    "fault_sensors": ["home/kitchen/temperature", "home/kitchen/motion", "home/meter/power"],
-}
+CATALOG = {"heated_rooms": ["living_room", "kitchen"], "fault_sensors": ["home/kitchen/temperature", "home/kitchen/motion", "home/meter/power"]}
 
 
 def test_inject_targets_depend_on_the_anomaly_type() -> None:
@@ -18,17 +15,8 @@ def test_inject_targets_depend_on_the_anomaly_type() -> None:
 
 
 def test_inject_command_shapes() -> None:
-    assert inject_command("window_open", "kitchen", 30) == {
-        "cmd": "inject",
-        "type": "window_open",
-        "room": "kitchen",
-        "duration_min": 30.0,
-    }
-    assert inject_command("silent_sensor", "home/kitchen/temperature", 0) == {
-        "cmd": "inject",
-        "type": "silent_sensor",
-        "sensor": "home/kitchen/temperature",
-    }
+    assert inject_command("window_open", "kitchen", 30) == {"cmd": "inject", "type": "window_open", "room": "kitchen", "duration_min": 30.0}
+    assert inject_command("silent_sensor", "home/kitchen/temperature", 0) == {"cmd": "inject", "type": "silent_sensor", "sensor": "home/kitchen/temperature"}
     assert inject_command("intrusion", None, None) == {"cmd": "inject", "type": "intrusion"}
 
 
@@ -42,14 +30,8 @@ def test_pipeline_reflects_component_reports() -> None:
     now = [1000.0]
     buf = FeedBuffer(clock=lambda: now[0])
 
-    buf.add(
-        "home/_sim/state",
-        json.dumps({"wall_ts": 999_900, "speed": 600, "paused": False, "stats": {"published": 1234}}).encode(),
-    )
-    buf.add(
-        "home/_gateway/stats",
-        json.dumps({"inserted": 1200, "queue": 3, "rate_in": 110.0, "rate_db": 105.0, "latency_ms": 260.0}).encode(),
-    )
+    buf.add("home/_sim/state", json.dumps({"wall_ts": 999_900, "speed": 600, "paused": False, "stats": {"published": 1234}}).encode())
+    buf.add("home/_gateway/stats", json.dumps({"inserted": 1200, "queue": 3, "rate_in": 110.0, "rate_db": 105.0, "latency_ms": 260.0}).encode())
 
     nodes, edges = pipeline_snapshot(buf, DbStats(rows=5000, query_ms=4.2, ok=True), True, now=1000.5)
     by_key = {n.key: n for n in nodes}

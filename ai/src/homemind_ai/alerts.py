@@ -44,18 +44,7 @@ class AlertManager:
             if alert is None:
                 self._counter += 1
 
-                alert = Alert(
-                    f"al-{now // 1000}-{self._counter}",
-                    d.type,
-                    d.room,
-                    d.sensor,
-                    min(d.start_ms, now),
-                    now,
-                    d.score,
-                    d.message,
-                    dict(d.evidence),
-                    last_seen_ms=now,
-                )
+                alert = Alert(f"al-{now // 1000}-{self._counter}", d.type, d.room, d.sensor, min(d.start_ms, now), now, d.score, d.message, dict(d.evidence), last_seen_ms=now)
                 self.open[key] = alert
 
                 events.append(("opened", alert))

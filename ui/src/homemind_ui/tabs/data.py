@@ -36,15 +36,7 @@ def table_row(row: dict[str, Any], index: int) -> dict[str, Any]:
     else:
         shown = round(value, 2) if value is not None else None
 
-    return {
-        "id": index,
-        "ts": local(row["ts"]),
-        "room": row["room"],
-        "sensor": row["sensor"],
-        "value": shown,
-        "unit": "" if row["unit"] == "bool" else row["unit"],
-        "device_id": row["device_id"],
-    }
+    return {"id": index, "ts": local(row["ts"]), "room": row["room"], "sensor": row["sensor"], "value": shown, "unit": "" if row["unit"] == "bool" else row["unit"], "device_id": row["device_id"]}
 
 
 def rows_to_csv(rows: list[dict[str, Any]]) -> str:
@@ -69,36 +61,10 @@ def chart_options(series: list[dict[str, Any]], unit: str, binary: bool) -> dict
         "color": ROOM_COLORS,
         "grid": {"left": 50, "right": 20, "top": 36, "bottom": 70},
         "legend": {"top": 0, "textStyle": {"color": theme.TEXT}},
-        "tooltip": {
-            "trigger": "axis",
-            "backgroundColor": theme.SURFACE_2,
-            "borderColor": theme.BORDER,
-            "textStyle": {"color": theme.TEXT},
-        },
-        "xAxis": {
-            "type": "time",
-            "axisLabel": {"color": theme.MUTED},
-            "axisLine": {"lineStyle": {"color": theme.BORDER}},
-        },
-        "yAxis": {
-            "type": "value",
-            "name": unit,
-            "scale": not binary,
-            "max": 1 if binary else None,
-            "nameTextStyle": {"color": theme.MUTED},
-            "axisLabel": {"color": theme.MUTED},
-            "splitLine": {"lineStyle": {"color": theme.BORDER, "type": "dashed"}},
-        },
-        "dataZoom": [
-            {"type": "inside"},
-            {
-                "type": "slider",
-                "height": 22,
-                "bottom": 18,
-                "borderColor": theme.BORDER,
-                "textStyle": {"color": theme.MUTED},
-            },
-        ],
+        "tooltip": {"trigger": "axis", "backgroundColor": theme.SURFACE_2, "borderColor": theme.BORDER, "textStyle": {"color": theme.TEXT}},
+        "xAxis": {"type": "time", "axisLabel": {"color": theme.MUTED}, "axisLine": {"lineStyle": {"color": theme.BORDER}}},
+        "yAxis": {"type": "value", "name": unit, "scale": not binary, "max": 1 if binary else None, "nameTextStyle": {"color": theme.MUTED}, "axisLabel": {"color": theme.MUTED}, "splitLine": {"lineStyle": {"color": theme.BORDER, "type": "dashed"}}},
+        "dataZoom": [{"type": "inside"}, {"type": "slider", "height": 22, "bottom": 18, "borderColor": theme.BORDER, "textStyle": {"color": theme.MUTED}}],
         "series": series,
     }
 
@@ -108,21 +74,9 @@ def build(db: Database) -> None:
 
     with ui.card().classes("hm-card p-4 w-full"):
         with ui.row().classes("w-full items-center gap-3 flex-wrap"):
-            rooms = (
-                ui.select([], multiple=True, label="Rooms (all)", clearable=True)
-                .props("dense outlined use-chips dark")
-                .classes("min-w-[220px]")
-            )
-            sensors = (
-                ui.select([], multiple=True, label="Sensors (all)", clearable=True)
-                .props("dense outlined use-chips dark")
-                .classes("min-w-[220px]")
-            )
-            period = (
-                ui.select(list(PERIODS), value="Last 24 h", label="Period (simulated time)")
-                .props("dense outlined dark")
-                .classes("w-48")
-            )
+            rooms = ui.select([], multiple=True, label="Rooms (all)", clearable=True).props("dense outlined use-chips dark").classes("min-w-[220px]")
+            sensors = ui.select([], multiple=True, label="Sensors (all)", clearable=True).props("dense outlined use-chips dark").classes("min-w-[220px]")
+            period = ui.select(list(PERIODS), value="Last 24 h", label="Period (simulated time)").props("dense outlined dark").classes("w-48")
 
             ui.button("Refresh", icon="refresh", on_click=lambda: refresh()).props("unelevated")
 
@@ -138,11 +92,7 @@ def build(db: Database) -> None:
             ui.label("History").classes("hm-section-title")
             ui.space()
 
-            chart_sensor = (
-                ui.select([], label="Chart sensor", on_change=lambda: refresh())
-                .props("dense outlined dark")
-                .classes("w-52")
-            )
+            chart_sensor = ui.select([], label="Chart sensor", on_change=lambda: refresh()).props("dense outlined dark").classes("w-52")
 
         chart = ui.echart(chart_options([], "", False)).classes("w-full h-96")
         chart_note = ui.label("").classes("hm-muted text-xs")
@@ -223,26 +173,12 @@ def build(db: Database) -> None:
                 for p in points:
                     by_room.setdefault(p["room"], []).append([int(p["t"].timestamp() * 1000), p["v"]])
 
-                series = [
-                    {
-                        "name": room,
-                        "type": "line",
-                        "showSymbol": False,
-                        "step": "end" if binary else False,
-                        "areaStyle": {"opacity": 0.15} if binary else None,
-                        "lineStyle": {"width": 1.6},
-                        "data": data,
-                    }
-                    for room, data in sorted(by_room.items())
-                ]
+                series = [{"name": room, "type": "line", "showSymbol": False, "step": "end" if binary else False, "areaStyle": {"opacity": 0.15} if binary else None, "lineStyle": {"width": 1.6}, "data": data} for room, data in sorted(by_room.items())]
 
                 chart.options.clear()
                 chart.options.update(chart_options(series, unit, binary))
                 chart.update()
-                chart_note.set_text(
-                    f"{sensor} · one point per {bucket} s of simulated time "
-                    f"({'max' if binary else 'mean'} per bucket) · drag or scroll to zoom"
-                )
+                chart_note.set_text(f"{sensor} · one point per {bucket} s of simulated time ({'max' if binary else 'mean'} per bucket) · drag or scroll to zoom")
         finally:
             busy["refresh"] = False
 

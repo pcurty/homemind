@@ -20,10 +20,7 @@ Rules:
 - Rooms: living_room, kitchen, bedroom, entrance. Other locations: outdoor, meter (whole-house power)."""
 
 MAX_ROUNDS = 5
-NUDGE = (
-    "You answered without calling any tool, so the answer is not grounded. Call the relevant tools now "
-    "(for example get_house_status, get_sensor_history, get_alerts), then answer."
-)
+NUDGE = "You answered without calling any tool, so the answer is not grounded. Call the relevant tools now (for example get_house_status, get_sensor_history, get_alerts), then answer."
 JSON_BLOCK = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.S)
 
 
@@ -111,12 +108,7 @@ class Assistant:
         self.tools = tools
         self.client = client
 
-    def ask(
-        self,
-        question: str,
-        history: list[dict[str, str]] | None = None,
-        on_tool: Callable[[ToolTrace], None] | None = None,
-    ) -> AssistantAnswer:
+    def ask(self, question: str, history: list[dict[str, str]] | None = None, on_tool: Callable[[ToolTrace], None] | None = None) -> AssistantAnswer:
         t0 = time.perf_counter()
         names = {t["name"] for t in TOOL_SPECS}
         messages: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT}]
@@ -143,10 +135,7 @@ class Assistant:
 
             if not calls and not result.trace and result.rounds == 1:
                 # Small local models sometimes answer from imagination: refuse once and ask for tools.
-                messages += [
-                    {"role": "assistant", "content": message.get("content") or ""},
-                    {"role": "user", "content": NUDGE},
-                ]
+                messages += [{"role": "assistant", "content": message.get("content") or ""}, {"role": "user", "content": NUDGE}]
                 continue
 
             if not calls or signature in seen:
@@ -158,13 +147,7 @@ class Assistant:
             if from_text:
                 messages.append({"role": "assistant", "content": message.get("content") or ""})
             else:
-                messages.append(
-                    {
-                        "role": "assistant",
-                        "content": message.get("content") or "",
-                        "tool_calls": message.get("tool_calls"),
-                    }
-                )
+                messages.append({"role": "assistant", "content": message.get("content") or "", "tool_calls": message.get("tool_calls")})
 
             for i, call in enumerate(calls):
                 output, ms = timed_call(self.tools, call["name"], call["arguments"])

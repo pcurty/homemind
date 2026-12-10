@@ -44,10 +44,7 @@ def _humidity(value: float | None, suffix: str = "") -> str:
     if value is None:
         return ""
 
-    return (
-        '<span class="inline-flex items-center gap-1"><i class="material-icons" style="font-size:15px">water_drop</i>'
-        f"{value:.0f} %{suffix}</span>"
-    )
+    return f'<span class="inline-flex items-center gap-1"><i class="material-icons" style="font-size:15px">water_drop</i>{value:.0f} %{suffix}</span>'
 
 
 class RoomTile:
@@ -84,9 +81,7 @@ class RoomTile:
         chips = [_chip("warning", AI_LABELS.get(a["type"], a["type"]), True, "alert") for a in alerts]
 
         if room.heater is not None:
-            chips.append(
-                _chip("local_fire_department", "heating" if room.heater else "heater off", room.heater, "heat")
-            )
+            chips.append(_chip("local_fire_department", "heating" if room.heater else "heater off", room.heater, "heat"))
 
         if room.motion is not None:
             chips.append(_chip("directions_walk", "motion" if room.motion else "no motion", room.motion, "motion"))
@@ -194,15 +189,6 @@ def build(feed: MqttFeed) -> None:
 
             tiles[room_id].update(room, by_room.get(room_id))
 
-        banner.set_content(
-            '<div class="hm-alert-banner"><b style="color:#fca5a5">AI alerts</b> · '
-            + " · ".join(
-                f"{AI_LABELS.get(a['type'], a['type'])} ({(a.get('room') or '').replace('_', ' ')})"
-                for a in open_alerts
-            )
-            + "</div>"
-            if open_alerts
-            else ""
-        )
+        banner.set_content('<div class="hm-alert-banner"><b style="color:#fca5a5">AI alerts</b> · ' + " · ".join(f"{AI_LABELS.get(a['type'], a['type'])} ({(a.get('room') or '').replace('_', ' ')})" for a in open_alerts) + "</div>" if open_alerts else "")
 
     ui.timer(1.0, refresh)

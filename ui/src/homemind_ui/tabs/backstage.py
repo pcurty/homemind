@@ -8,18 +8,7 @@ import paho.mqtt.client as mqtt
 from nicegui import ui
 
 from homemind_ui import theme
-from homemind_ui.backstage_model import (
-    ACK_TOPIC,
-    ANOMALY_LABELS,
-    CMD_TOPIC,
-    STATE_TOPIC,
-    TRUTH_TOPIC,
-    DbStats,
-    flow_seconds,
-    inject_command,
-    inject_targets,
-    pipeline_snapshot,
-)
+from homemind_ui.backstage_model import ACK_TOPIC, ANOMALY_LABELS, CMD_TOPIC, STATE_TOPIC, TRUTH_TOPIC, DbStats, flow_seconds, inject_command, inject_targets, pipeline_snapshot
 from homemind_ui.db import Database
 from homemind_ui.house_state import HOUSE_TZ
 from homemind_ui.mqtt_feed import FeedMessage, MqttFeed, TopicStats, parse_payload
@@ -127,29 +116,14 @@ def format_value(data: Any, raw: str) -> str:
 
 
 def _feed_row(m: FeedMessage) -> dict[str, Any]:
-    return {
-        "seq": m.seq,
-        "time": datetime.fromtimestamp(m.received_at).strftime("%H:%M:%S.%f")[:-3],
-        "topic": m.topic,
-        "kind": theme.topic_kind(m.topic),
-        "payload": m.payload,
-        "size": m.size,
-        "retained": m.retained,
-    }
+    return {"seq": m.seq, "time": datetime.fromtimestamp(m.received_at).strftime("%H:%M:%S.%f")[:-3], "topic": m.topic, "kind": theme.topic_kind(m.topic), "payload": m.payload, "size": m.size, "retained": m.retained}
 
 
 def _topic_row(s: TopicStats, now: float) -> dict[str, Any]:
     _, data = parse_payload(s.last_payload.encode())
     age = max(0.0, now - s.last_seen)
 
-    return {
-        "topic": s.topic,
-        "kind": theme.topic_kind(s.topic),
-        "count": s.count,
-        "last": format_value(data, s.last_payload),
-        "age": f"{age:.0f}s" if age < 120 else f"{age / 60:.0f}min",
-        "retained": False,
-    }
+    return {"topic": s.topic, "kind": theme.topic_kind(s.topic), "count": s.count, "last": format_value(data, s.last_payload), "age": f"{age:.0f}s" if age < 120 else f"{age / 60:.0f}min", "retained": False}
 
 
 def _sim_time(iso: str | None) -> str:
@@ -177,34 +151,10 @@ def _throughput_chart() -> ui.echart:
             "backgroundColor": "transparent",
             "animation": False,
             "grid": {"left": 36, "right": 12, "top": 16, "bottom": 24},
-            "tooltip": {
-                "trigger": "axis",
-                "backgroundColor": theme.SURFACE_2,
-                "borderColor": theme.BORDER,
-                "textStyle": {"color": theme.TEXT},
-            },
-            "xAxis": {
-                "type": "category",
-                "data": [],
-                "axisLabel": {"color": theme.MUTED, "interval": 14},
-                "axisLine": {"lineStyle": {"color": theme.BORDER}},
-                "axisTick": {"show": False},
-            },
-            "yAxis": {
-                "type": "value",
-                "minInterval": 1,
-                "axisLabel": {"color": theme.MUTED},
-                "splitLine": {"lineStyle": {"color": theme.BORDER, "type": "dashed"}},
-            },
-            "series": [
-                {
-                    "name": "msg/s",
-                    "type": "bar",
-                    "data": [],
-                    "barCategoryGap": "25%",
-                    "itemStyle": {"color": theme.PRIMARY, "borderRadius": [3, 3, 0, 0]},
-                }
-            ],
+            "tooltip": {"trigger": "axis", "backgroundColor": theme.SURFACE_2, "borderColor": theme.BORDER, "textStyle": {"color": theme.TEXT}},
+            "xAxis": {"type": "category", "data": [], "axisLabel": {"color": theme.MUTED, "interval": 14}, "axisLine": {"lineStyle": {"color": theme.BORDER}}, "axisTick": {"show": False}},
+            "yAxis": {"type": "value", "minInterval": 1, "axisLabel": {"color": theme.MUTED}, "splitLine": {"lineStyle": {"color": theme.BORDER, "type": "dashed"}}},
+            "series": [{"name": "msg/s", "type": "bar", "data": [], "barCategoryGap": "25%", "itemStyle": {"color": theme.PRIMARY, "borderRadius": [3, 3, 0, 0]}}],
         }
     ).classes("w-full h-52")
 
@@ -260,18 +210,7 @@ def build(feed: MqttFeed, db: Database) -> None:
     ui.add_css(_CSS)
 
     buffer = feed.buffer
-    page = {
-        "sim_paused": False,
-        "feed_paused": False,
-        "filter": "",
-        "last_seq": -1,
-        "last_filter": None,
-        "reveal": False,
-        "sent_at": 0.0,
-        "ack_seq": max((m.seq for m in buffer.events(ACK_TOPIC)), default=0),
-        "catalog": {},
-        "syncing": False,
-    }
+    page = {"sim_paused": False, "feed_paused": False, "filter": "", "last_seq": -1, "last_filter": None, "reveal": False, "sent_at": 0.0, "ack_seq": max((m.seq for m in buffer.events(ACK_TOPIC)), default=0), "catalog": {}, "syncing": False}
     db_stats = DbStats()
     db_next = {"at": 0.0}
 
@@ -286,9 +225,7 @@ def build(feed: MqttFeed, db: Database) -> None:
         with ui.row().classes("w-full items-center"):
             ui.label("Data pipeline").classes("hm-section-title")
             ui.space()
-            ui.label("each component reports its own counters over MQTT · dashes move with the throughput").classes(
-                "hm-muted text-xs"
-            )
+            ui.label("each component reports its own counters over MQTT · dashes move with the throughput").classes("hm-muted text-xs")
 
         pipeline = Pipeline()
 
@@ -299,62 +236,32 @@ def build(feed: MqttFeed, db: Database) -> None:
             with ui.row().classes("items-center gap-2"):
                 ui.label("Speed").classes("hm-muted text-sm w-20")
 
-                speed_buttons = {
-                    s: ui.button(f"x{s}", on_click=lambda s=s: send({"cmd": "speed", "value": s}))
-                    .props("dense outline")
-                    .classes("px-3")
-                    for s in (1, 60, 600)
-                }
-                pause_btn = ui.button(
-                    "Pause", icon="pause", on_click=lambda: send({"cmd": "resume" if page["sim_paused"] else "pause"})
-                ).props("dense flat color=warning")
+                speed_buttons = {s: ui.button(f"x{s}", on_click=lambda s=s: send({"cmd": "speed", "value": s})).props("dense outline").classes("px-3") for s in (1, 60, 600)}
+                pause_btn = ui.button("Pause", icon="pause", on_click=lambda: send({"cmd": "resume" if page["sim_paused"] else "pause"})).props("dense flat color=warning")
             with ui.row().classes("items-center gap-2"):
                 ui.label("Seed").classes("hm-muted text-sm w-20")
 
                 seed_input = ui.number(value=42, format="%d", min=0).props("dense outlined dark").classes("w-28")
 
-                ui.button(
-                    "Restart world",
-                    icon="restart_alt",
-                    on_click=lambda: send({"cmd": "seed", "value": int(seed_input.value or 0)}),
-                ).props("dense flat")
+                ui.button("Restart world", icon="restart_alt", on_click=lambda: send({"cmd": "seed", "value": int(seed_input.value or 0)})).props("dense flat")
 
-            random_switch = ui.switch(
-                "Random anomalies",
-                on_change=lambda e: (
-                    None if page["syncing"] else send({"cmd": "random_anomalies", "value": bool(e.value)})
-                ),
-            ).props("dense")
+            random_switch = ui.switch("Random anomalies", on_change=lambda e: None if page["syncing"] else send({"cmd": "random_anomalies", "value": bool(e.value)})).props("dense")
 
             ui.separator().classes("opacity-30")
             ui.label("Inject an anomaly").classes("hm-muted text-sm")
             with ui.row().classes("items-center gap-2 flex-wrap"):
-                anomaly = (
-                    ui.select(ANOMALY_LABELS, value="window_open", label="Type")
-                    .props("dense outlined dark")
-                    .classes("w-56")
-                )
+                anomaly = ui.select(ANOMALY_LABELS, value="window_open", label="Type").props("dense outlined dark").classes("w-56")
                 target = ui.select([], label="Target").props("dense outlined dark").classes("w-64")
-                duration = (
-                    ui.number(label="Minutes (0 = auto)", value=0, min=0, max=1440)
-                    .props("dense outlined dark")
-                    .classes("w-36")
-                )
+                duration = ui.number(label="Minutes (0 = auto)", value=0, min=0, max=1440).props("dense outlined dark").classes("w-36")
             with ui.row().classes("gap-2"):
-                ui.button(
-                    "Inject",
-                    icon="bolt",
-                    on_click=lambda: send(inject_command(anomaly.value, target.value, duration.value)),
-                ).props("unelevated color=negative")
+                ui.button("Inject", icon="bolt", on_click=lambda: send(inject_command(anomaly.value, target.value, duration.value))).props("unelevated color=negative")
                 ui.button("End all anomalies", icon="healing", on_click=lambda: send({"cmd": "clear"})).props("flat")
 
         with ui.card().classes("hm-card p-4 flex-[3] min-w-[380px] gap-2"):
             with ui.row().classes("w-full items-center"):
                 ui.label("Simulator internal state").classes("hm-section-title")
                 ui.space()
-                ui.switch("Reveal ground truth", on_change=lambda e: page.update(reveal=e.value)).props(
-                    "dense color=pink"
-                )
+                ui.switch("Reveal ground truth", on_change=lambda e: page.update(reveal=e.value)).props("dense color=pink")
 
             state_header = ui.html("", sanitize=False).classes("text-sm")
             state_table = ui.html("", sanitize=False).classes("w-full")
@@ -363,9 +270,7 @@ def build(feed: MqttFeed, db: Database) -> None:
     def update_targets() -> None:
         options = inject_targets(anomaly.value, page["catalog"])
 
-        target.set_options(
-            options, value=target.value if target.value in options else (options[0] if options else None)
-        )
+        target.set_options(options, value=target.value if target.value in options else (options[0] if options else None))
         target.set_visibility(bool(options))
 
     anomaly.on_value_change(update_targets)
@@ -395,9 +300,7 @@ def build(feed: MqttFeed, db: Database) -> None:
         with ui.card().classes("hm-card p-4 flex-[2] min-w-[320px]"):
             ui.label("Topics").classes("hm-section-title")
 
-            topics_table = ui.table(
-                columns=TOPIC_COLUMNS, rows=[], row_key="topic", pagination=0, pagination_controls=False
-            )
+            topics_table = ui.table(columns=TOPIC_COLUMNS, rows=[], row_key="topic", pagination=0, pagination_controls=False)
 
             topics_table.classes("hm-table w-full h-52").props("dense flat virtual-scroll")
             topics_table.add_slot("body-cell-topic", _TOPIC_SLOT)
@@ -409,13 +312,9 @@ def build(feed: MqttFeed, db: Database) -> None:
             ui.label("Live MQTT feed").classes("hm-section-title")
             ui.label(f"subscribed to {', '.join(feed.topics)}").classes("hm-muted text-xs mono")
             ui.space()
-            ui.input(
-                placeholder="filter: kitchen, home/+/motion…", on_change=lambda e: page.update(filter=e.value or "")
-            ).props("dense outlined clearable dark").classes("w-72 mono")
+            ui.input(placeholder="filter: kitchen, home/+/motion…", on_change=lambda e: page.update(filter=e.value or "")).props("dense outlined clearable dark").classes("w-72 mono")
             ui.switch("Pause", on_change=lambda e: page.update(feed_paused=e.value)).props("dense color=warning")
-            ui.button(icon="delete_sweep", on_click=lambda: (buffer.clear(), page.update(last_seq=-1))).props(
-                "flat round dense"
-            ).tooltip("Clear the feed")
+            ui.button(icon="delete_sweep", on_click=lambda: (buffer.clear(), page.update(last_seq=-1))).props("flat round dense").tooltip("Clear the feed")
 
         feed_table = ui.table(columns=FEED_COLUMNS, rows=[], row_key="seq", pagination=0, pagination_controls=False)
 
@@ -428,10 +327,7 @@ def build(feed: MqttFeed, db: Database) -> None:
         app = state.get("appliances", {})
         reveal = page["reveal"]
         where = occ.get("room") or "outside"
-        pills = "".join(
-            f'<span class="hm-pill {"on" if app.get(k) else ""}">{k}</span>'
-            for k in ("fridge", "oven", "hob", "kettle", "tv", "lights")
-        )
+        pills = "".join(f'<span class="hm-pill {"on" if app.get(k) else ""}">{k}</span>' for k in ("fridge", "oven", "hob", "kettle", "tv", "lights"))
 
         state_header.set_content(
             f'<div class="mb-1"><b>{_sim_time(state.get("sim_ts"))}</b> · seed {state.get("seed", "—")} · '
@@ -451,26 +347,15 @@ def build(feed: MqttFeed, db: Database) -> None:
             for r in state.get("rooms", [])
         )
 
-        state_table.set_content(
-            '<table class="hm-state-table"><tr><th>Room</th><th>True temp.</th><th>Setpoint</th><th>Heater</th>'
-            f"<th>Humidity</th><th>Window</th></tr>{rows}</table>"
-        )
+        state_table.set_content(f'<table class="hm-state-table"><tr><th>Room</th><th>True temp.</th><th>Setpoint</th><th>Heater</th><th>Humidity</th><th>Window</th></tr>{rows}</table>')
         if not reveal:
-            truth_box.set_content(
-                '<div class="hm-muted text-xs mt-1">Ground truth hidden: the AI never sees it either. '
-                "Reveal it to compare with the detections.</div>"
-            )
+            truth_box.set_content('<div class="hm-muted text-xs mt-1">Ground truth hidden: the AI never sees it either. Reveal it to compare with the detections.</div>')
 
             return
 
         active = state.get("anomalies", [])
         items = (
-            "".join(
-                f'<div class="mono text-xs">● <b>{ANOMALY_LABELS.get(a["type"], a["type"])}</b> · '
-                f"{a.get('room') or ''}{'/' + a['sensor'] if a.get('sensor') else ''} · "
-                f"since {_sim_time(a.get('start')) if a.get('start') else 'pending'}</div>"
-                for a in active
-            )
+            "".join(f'<div class="mono text-xs">● <b>{ANOMALY_LABELS.get(a["type"], a["type"])}</b> · {a.get("room") or ""}{"/" + a["sensor"] if a.get("sensor") else ""} · since {_sim_time(a.get("start")) if a.get("start") else "pending"}</div>' for a in active)
             or '<div class="hm-muted text-xs">no anomaly in progress</div>'
         )
         intruder = state.get("intruder", {})
@@ -482,19 +367,9 @@ def build(feed: MqttFeed, db: Database) -> None:
         if app.get("fridge_failed"):
             extra += '<div class="text-xs" style="color:#f87171">fridge compressor dead</div>'
 
-        recent = "".join(
-            f'<div class="mono text-xs hm-muted">{_sim_time(e.data.get("end") or e.data.get("start"))} · '
-            f"{e.data.get('status')} · {ANOMALY_LABELS.get(e.data.get('type'), e.data.get('type'))} · "
-            f"{e.data.get('room') or ''}</div>"
-            for e in reversed(buffer.events(TRUTH_TOPIC)[-6:])
-            if isinstance(e.data, dict)
-        )
+        recent = "".join(f'<div class="mono text-xs hm-muted">{_sim_time(e.data.get("end") or e.data.get("start"))} · {e.data.get("status")} · {ANOMALY_LABELS.get(e.data.get("type"), e.data.get("type"))} · {e.data.get("room") or ""}</div>' for e in reversed(buffer.events(TRUTH_TOPIC)[-6:]) if isinstance(e.data, dict))
 
-        truth_box.set_content(
-            f'<div class="hm-truth mt-1"><div class="text-xs" style="color:#f472b6">GROUND TRUTH · '
-            f"random anomalies {'on' if state.get('random_anomalies') else 'off'}</div>{items}{extra}"
-            f'<div class="mt-2">{recent}</div></div>'
-        )
+        truth_box.set_content(f'<div class="hm-truth mt-1"><div class="text-xs" style="color:#f472b6">GROUND TRUTH · random anomalies {"on" if state.get("random_anomalies") else "off"}</div>{items}{extra}<div class="mt-2">{recent}</div></div>')
 
     async def refresh() -> None:
         now = time.time()
@@ -553,9 +428,7 @@ def build(feed: MqttFeed, db: Database) -> None:
         broker_status.set_text("connected" if feed.connected else f"disconnected — {feed.last_error or 'retrying'}")
 
         series = buffer.throughput(60)
-        chart.options["xAxis"]["data"] = [
-            datetime.fromtimestamp(s, tz=UTC).astimezone().strftime("%H:%M:%S") for s, _, _ in series
-        ]
+        chart.options["xAxis"]["data"] = [datetime.fromtimestamp(s, tz=UTC).astimezone().strftime("%H:%M:%S") for s, _, _ in series]
         chart.options["series"][0]["data"] = [m for _, m, _ in series]
 
         chart.update()

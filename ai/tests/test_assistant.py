@@ -16,10 +16,7 @@ NAMES = {t["name"] for t in TOOL_SPECS}
 
 class FakeTools(HomeTools):
     def __init__(self) -> None:
-        super().__init__(
-            db=None,
-            scores=lambda: {"scores": {"kitchen/temperature": 0.81}, "thresholds": {"kitchen/temperature": 0.7}},
-        )
+        super().__init__(db=None, scores=lambda: {"scores": {"kitchen/temperature": 0.81}, "thresholds": {"kitchen/temperature": 0.7}})
 
         self.calls: list[tuple[str, dict]] = []
 
@@ -45,9 +42,7 @@ class ScriptedClient:
 def test_text_tool_calls_accepts_the_formats_small_models_produce() -> None:
     call = '{"name": "get_sensor_history", "arguments": {"room": "kitchen", "sensor": "temperature"}}'
 
-    assert text_tool_calls(call, NAMES) == [
-        {"name": "get_sensor_history", "arguments": {"room": "kitchen", "sensor": "temperature"}}
-    ]
+    assert text_tool_calls(call, NAMES) == [{"name": "get_sensor_history", "arguments": {"room": "kitchen", "sensor": "temperature"}}]
     assert len(text_tool_calls(f"```json\n[{call}, {call}]\n```", NAMES)) == 2
     assert len(text_tool_calls(f"{call}\n{call}", NAMES)) == 2
     assert text_tool_calls('{"name": "rm_rf", "arguments": {}}', NAMES) == []
@@ -62,25 +57,7 @@ def test_structured_tool_calls_decode_string_arguments() -> None:
 
 def test_agent_runs_tools_then_answers_with_a_trace() -> None:
     tools = FakeTools()
-    client = ScriptedClient(
-        [
-            {
-                "role": "assistant",
-                "content": "",
-                "tool_calls": [
-                    {
-                        "id": "c1",
-                        "type": "function",
-                        "function": {
-                            "name": "get_sensor_history",
-                            "arguments": '{"room":"kitchen","sensor":"temperature"}',
-                        },
-                    }
-                ],
-            },
-            {"role": "assistant", "content": "The kitchen loses 11.8 °C/h: a window is open."},
-        ]
-    )
+    client = ScriptedClient([{"role": "assistant", "content": "", "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "get_sensor_history", "arguments": '{"room":"kitchen","sensor":"temperature"}'}}]}, {"role": "assistant", "content": "The kitchen loses 11.8 °C/h: a window is open."}])
     seen = []
     result = Assistant(tools, client).ask("Why is the kitchen getting cold?", on_tool=seen.append)
 
@@ -94,12 +71,7 @@ def test_agent_runs_tools_then_answers_with_a_trace() -> None:
 
 def test_agent_supports_tool_calls_written_as_text() -> None:
     tools = FakeTools()
-    client = ScriptedClient(
-        [
-            {"role": "assistant", "content": '{"name": "get_anomaly_scores", "arguments": {}}'},
-            {"role": "assistant", "content": "Kitchen temperature is unusual (0.81)."},
-        ]
-    )
+    client = ScriptedClient([{"role": "assistant", "content": '{"name": "get_anomaly_scores", "arguments": {}}'}, {"role": "assistant", "content": "Kitchen temperature is unusual (0.81)."}])
     result = Assistant(tools, client).ask("Anything unusual?")
 
     assert result.trace[0].result["scores"]["kitchen/temperature"]["unusual"] is True
@@ -145,16 +117,7 @@ def test_tools_against_a_real_database() -> None:
 
 def test_agent_refuses_an_ungrounded_first_answer() -> None:
     tools = FakeTools()
-    client = ScriptedClient(
-        [
-            {"role": "assistant", "content": "It is cold because it is winter (12 °C)."},
-            {
-                "role": "assistant",
-                "content": '{"name": "get_sensor_history", "arguments": {"room": "kitchen", "sensor": "temperature"}}',
-            },
-            {"role": "assistant", "content": "The kitchen loses 11.8 °C/h."},
-        ]
-    )
+    client = ScriptedClient([{"role": "assistant", "content": "It is cold because it is winter (12 °C)."}, {"role": "assistant", "content": '{"name": "get_sensor_history", "arguments": {"room": "kitchen", "sensor": "temperature"}}'}, {"role": "assistant", "content": "The kitchen loses 11.8 °C/h."}])
     result = Assistant(tools, client).ask("Why is the kitchen getting cold?")
 
     assert result.answer == "The kitchen loses 11.8 °C/h." and len(result.trace) == 1

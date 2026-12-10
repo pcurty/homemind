@@ -34,14 +34,7 @@ def test_bucket_keeps_charts_small() -> None:
 
 
 def test_table_row_formats_values_in_lyon_time() -> None:
-    row = {
-        "ts": TS,
-        "room": "kitchen",
-        "sensor": "motion",
-        "device_id": "esp32-kitchen-01",
-        "value": 1.0,
-        "unit": "bool",
-    }
+    row = {"ts": TS, "room": "kitchen", "sensor": "motion", "device_id": "esp32-kitchen-01", "value": 1.0, "unit": "bool"}
     shown = table_row(row, 0)
 
     assert shown["ts"] == "2026-12-07 07:30:00"
@@ -50,9 +43,7 @@ def test_table_row_formats_values_in_lyon_time() -> None:
 
 
 def test_csv_export_uses_utc_iso_timestamps() -> None:
-    csv_text = rows_to_csv(
-        [{"ts": TS, "room": "kitchen", "sensor": "temperature", "device_id": "d", "value": 19.4, "unit": "°C"}]
-    )
+    csv_text = rows_to_csv([{"ts": TS, "room": "kitchen", "sensor": "temperature", "device_id": "d", "value": 19.4, "unit": "°C"}])
     lines = csv_text.strip().splitlines()
 
     assert lines[0] == "ts_utc,room,sensor,device_id,value,unit"

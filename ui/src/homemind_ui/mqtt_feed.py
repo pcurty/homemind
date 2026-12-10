@@ -172,10 +172,7 @@ class FeedBuffer:
 
     def topics(self) -> list[TopicStats]:
         with self._lock:
-            return sorted(
-                (TopicStats(t.topic, t.count, t.last_payload, t.last_seen, t.last_data) for t in self._topics.values()),
-                key=lambda s: s.topic,
-            )
+            return sorted((TopicStats(t.topic, t.count, t.last_payload, t.last_seen, t.last_data) for t in self._topics.values()), key=lambda s: s.topic)
 
     def last_data(self, topic: str) -> Any:
         with self._lock:
@@ -252,11 +249,7 @@ class MqttFeed:
         self.buffer = buffer or FeedBuffer()
         self.connected = False
         self.last_error: str | None = None
-        self._client = mqtt.Client(
-            mqtt.CallbackAPIVersion.VERSION2,
-            client_id=f"homemind-ui-{int(time.time()) % 100000}",
-            protocol=mqtt.MQTTv311,
-        )
+        self._client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"homemind-ui-{int(time.time()) % 100000}", protocol=mqtt.MQTTv311)
         self._client.on_connect = self._on_connect
         self._client.on_disconnect = self._on_disconnect
         self._client.on_message = self._on_message

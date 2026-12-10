@@ -40,19 +40,7 @@ def iso(ms: int | None) -> str | None:
 
 
 def alert_payload(event: str, a: Alert) -> dict[str, Any]:
-    return {
-        "event": event,
-        "id": a.id,
-        "type": a.type,
-        "room": a.room,
-        "sensor": a.sensor,
-        "start": iso(a.start_ms),
-        "detected": iso(a.detected_ms),
-        "end": iso(a.end_ms),
-        "score": round(a.score, 3),
-        "message": a.message,
-        "evidence": a.evidence,
-    }
+    return {"event": event, "id": a.id, "type": a.type, "room": a.room, "sensor": a.sensor, "start": iso(a.start_ms), "detected": iso(a.detected_ms), "end": iso(a.end_ms), "score": round(a.score, 3), "message": a.message, "evidence": a.evidence}
 
 
 class Service:
@@ -121,18 +109,7 @@ class Service:
         topic = "_assistant/events"
 
         def on_tool(t: ToolTrace) -> None:
-            self.publish(
-                topic,
-                {
-                    "id": rid,
-                    "kind": "tool",
-                    "name": t.name,
-                    "arguments": t.arguments,
-                    "result": t.result,
-                    "duration_ms": t.duration_ms,
-                },
-                qos=1,
-            )
+            self.publish(topic, {"id": rid, "kind": "tool", "name": t.name, "arguments": t.arguments, "result": t.result, "duration_ms": t.duration_ms}, qos=1)
 
         log.info("assistant question: %s", request["question"][:200])
         try:
@@ -143,19 +120,7 @@ class Service:
 
             return
 
-        self.publish(
-            topic,
-            {
-                "id": rid,
-                "kind": "answer",
-                "answer": result.answer,
-                "model": self.settings.llm.model,
-                "rounds": result.rounds,
-                "tool_calls": len(result.trace),
-                "duration_ms": result.duration_ms,
-            },
-            qos=1,
-        )
+        self.publish(topic, {"id": rid, "kind": "answer", "answer": result.answer, "model": self.settings.llm.model, "rounds": result.rounds, "tool_calls": len(result.trace), "duration_ms": result.duration_ms}, qos=1)
 
     def publish(self, topic: str, payload: Any, retain: bool = False, qos: int = 0) -> None:
         if self.connected:
@@ -205,12 +170,7 @@ class Service:
             self.publish_open()
 
         self.cycle_ms = (time.perf_counter() - t0) * 1000
-        self.latest_scores = {
-            "ts": iso(now),
-            "scores": scores,
-            "thresholds": {k: round(m.threshold, 3) for k, m in self.model.models.items()},
-            "model": self.model.status() | {"trained_at": iso(self.model.trained_at)},
-        }
+        self.latest_scores = {"ts": iso(now), "scores": scores, "thresholds": {k: round(m.threshold, 3) for k, m in self.model.models.items()}, "model": self.model.status() | {"trained_at": iso(self.model.trained_at)}}
 
         # Retained so that the MCP server (a separate process) can read the latest scores at any time.
         self.publish("_ai/scores", self.latest_scores, retain=True)
@@ -232,12 +192,7 @@ class Service:
         truths, alerts = data
         metrics = evaluate(truths, alerts, now).to_dict()
 
-        metrics |= {
-            "computed_at": iso(now),
-            "truth_total": len(truths),
-            "alerts_total": len(alerts),
-            "window_h": self.settings.eval_window_h,
-        }
+        metrics |= {"computed_at": iso(now), "truth_total": len(truths), "alerts_total": len(alerts), "window_h": self.settings.eval_window_h}
 
         self.last_metrics = metrics
 

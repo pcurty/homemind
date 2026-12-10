@@ -17,10 +17,7 @@ from homemind_ai.assistant.tools import TOOL_SPECS, HomeTools
 from homemind_ai.config import Settings
 from homemind_ai.db import AiDatabase
 
-INSTRUCTIONS = (
-    "Read-only access to a simulated but realistic connected home in Lyon. All times are the house's local "
-    "simulated time. Use get_house_status first, then the other tools to explain what happens."
-)
+INSTRUCTIONS = "Read-only access to a simulated but realistic connected home in Lyon. All times are the house's local simulated time. Use get_house_status first, then the other tools to explain what happens."
 
 
 def read_retained(host: str, port: int, topic: str, timeout_s: float = 2.0) -> dict[str, Any] | None:
@@ -83,9 +80,6 @@ def build_server(tools: HomeTools) -> MCPServer:
 
 def main() -> None:
     settings = Settings.from_env()
-    tools = HomeTools(
-        AiDatabase(settings.database_url),
-        lambda: read_retained(settings.mqtt_host, settings.mqtt_port, "home/_ai/scores"),
-    )
+    tools = HomeTools(AiDatabase(settings.database_url), lambda: read_retained(settings.mqtt_host, settings.mqtt_port, "home/_ai/scores"))
 
     build_server(tools).run("stdio")

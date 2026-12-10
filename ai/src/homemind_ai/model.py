@@ -79,15 +79,7 @@ def features(arrays: dict[str, _Arrays], key: str, ts: int) -> list[float] | Non
         heater = arrays.get(f"{room}/heater")
         heating = np.mean([heater.at(ts - k * 6 * MINUTE_MS) or 0.0 for k in range(5)]) if heater else 0.0
 
-        return [
-            value,
-            _slope(t15, v15),
-            _slope(t60, v60),
-            value - (outdoor if outdoor is not None else value),
-            float(heating),
-            hs,
-            hc,
-        ]
+        return [value, _slope(t15, v15), _slope(t60, v60), value - (outdoor if outdoor is not None else value), float(heating), hs, hc]
 
     if sensor == "humidity":
         return [value, _slope(t15, v15), _slope(t60, v60), hs, hc]
@@ -116,13 +108,7 @@ class AnomalyModel:
     """
 
     # A full day of history is required: a model that never saw an evening flags every evening as unusual.
-    def __init__(
-        self,
-        min_history_h: float = 24.0,
-        retrain_every_h: float = 6.0,
-        history_days: float = 3.0,
-        persistence_min: float = 20.0,
-    ) -> None:
+    def __init__(self, min_history_h: float = 24.0, retrain_every_h: float = 6.0, history_days: float = 3.0, persistence_min: float = 20.0) -> None:
         self.min_history_ms = int(min_history_h * HOUR_MS)
         self.retrain_every_ms = int(retrain_every_h * HOUR_MS)
         self.history_ms = int(history_days * 24 * HOUR_MS)
@@ -204,8 +190,7 @@ class AnomalyModel:
                     sensor,
                     since,
                     min(1.0, score),
-                    f"{room.replace('_', ' ').capitalize()} {sensor} behaves unusually (anomaly score {score:.2f} "
-                    f"above its learned threshold {model.threshold:.2f} for {(now - since) / MINUTE_MS:.0f} min).",
+                    f"{room.replace('_', ' ').capitalize()} {sensor} behaves unusually (anomaly score {score:.2f} above its learned threshold {model.threshold:.2f} for {(now - since) / MINUTE_MS:.0f} min).",
                     {"score": score, "threshold": round(model.threshold, 3), "series": key},
                 )
             )
@@ -213,8 +198,4 @@ class AnomalyModel:
         return out
 
     def status(self) -> dict[str, Any]:
-        return {
-            "trained": bool(self.models),
-            "trained_at_ms": self.trained_at,
-            "sensors": {k: {"samples": m.samples, "threshold": round(m.threshold, 3)} for k, m in self.models.items()},
-        }
+        return {"trained": bool(self.models), "trained_at_ms": self.trained_at, "sensors": {k: {"samples": m.samples, "threshold": round(m.threshold, 3)} for k, m in self.models.items()}}

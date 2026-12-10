@@ -10,14 +10,8 @@ TRUTH_COLOR = "#f472b6"
 TP_COLOR = "#34d399"
 FP_COLOR = "#f87171"
 
-TRUTH_SQL = (
-    "SELECT id, type, room, sensor, start_ts, end_ts FROM truth_events "
-    "WHERE start_ts <= %(end)s AND COALESCE(end_ts, %(end)s) >= %(start)s ORDER BY start_ts"
-)
-ALERTS_SQL = (
-    "SELECT id, type, room, sensor, start_ts, COALESCE(detected_ts, start_ts) AS detected_ts, end_ts, score, message "
-    "FROM alerts WHERE start_ts <= %(end)s AND COALESCE(end_ts, %(end)s) >= %(start)s ORDER BY detected_ts DESC"
-)
+TRUTH_SQL = "SELECT id, type, room, sensor, start_ts, end_ts FROM truth_events WHERE start_ts <= %(end)s AND COALESCE(end_ts, %(end)s) >= %(start)s ORDER BY start_ts"
+ALERTS_SQL = "SELECT id, type, room, sensor, start_ts, COALESCE(detected_ts, start_ts) AS detected_ts, end_ts, score, message FROM alerts WHERE start_ts <= %(end)s AND COALESCE(end_ts, %(end)s) >= %(start)s ORDER BY detected_ts DESC"
 
 
 def ms(ts: datetime) -> int:
@@ -36,9 +30,7 @@ def lanes_for(truths: list[dict[str, Any]], alerts: list[dict[str, Any]]) -> lis
     return lanes
 
 
-def timeline_options(
-    truths: list[dict[str, Any]], alerts: list[dict[str, Any]], false_ids: set[str], end: datetime
-) -> dict[str, Any]:
+def timeline_options(truths: list[dict[str, Any]], alerts: list[dict[str, Any]], false_ids: set[str], end: datetime) -> dict[str, Any]:
     """ECharts options: `lines` segments on a time axis, one lane per room and source; triangles mark detections."""
 
     lanes = lanes_for(truths, alerts)
@@ -59,70 +51,21 @@ def timeline_options(
     truth_data = [segment(t, f"{t['room'] or 'house'} · truth") for t in truths]
     tp = [segment(a, f"{a['room'] or 'house'} · AI") for a in alerts if a["id"] not in false_ids]
     fp = [segment(a, f"{a['room'] or 'house'} · AI") for a in alerts if a["id"] in false_ids]
-    marks = [
-        {
-            "value": [ms(a["detected_ts"]), index[f"{a['room'] or 'house'} · AI"]],
-            "name": f"detected: {AI_LABELS.get(a['type'], a['type'])}",
-        }
-        for a in alerts
-    ]
+    marks = [{"value": [ms(a["detected_ts"]), index[f"{a['room'] or 'house'} · AI"]], "name": f"detected: {AI_LABELS.get(a['type'], a['type'])}"} for a in alerts]
 
     def lines(name: str, color: str, data: list[dict[str, Any]]) -> dict[str, Any]:
-        return {
-            "name": name,
-            "type": "lines",
-            "coordinateSystem": "cartesian2d",
-            "data": data,
-            "z": 2,
-            "lineStyle": {"color": color, "width": 12, "opacity": 0.9, "cap": "round"},
-        }
+        return {"name": name, "type": "lines", "coordinateSystem": "cartesian2d", "data": data, "z": 2, "lineStyle": {"color": color, "width": 12, "opacity": 0.9, "cap": "round"}}
 
     return {
         "backgroundColor": "transparent",
         "animation": False,
         "grid": {"left": 130, "right": 24, "top": 30, "bottom": 70},
-        "legend": {
-            "top": 0,
-            "textStyle": {"color": "#e6ebf5"},
-            "data": ["Ground truth", "AI alert (correct)", "AI alert (false)", "Detection instant"],
-        },
-        "tooltip": {
-            "trigger": "item",
-            "backgroundColor": "#18223a",
-            "borderColor": "#24314f",
-            "textStyle": {"color": "#e6ebf5"},
-        },
-        "xAxis": {
-            "type": "time",
-            "axisLabel": {"color": "#8a97b4"},
-            "axisLine": {"lineStyle": {"color": "#24314f"}},
-            "splitLine": {"show": True, "lineStyle": {"color": "#1b2540"}},
-        },
-        "yAxis": {
-            "type": "category",
-            "data": lanes,
-            "axisLabel": {"color": "#a5b4cf"},
-            "axisLine": {"lineStyle": {"color": "#24314f"}},
-            "splitArea": {"show": True, "areaStyle": {"color": ["#121a2e", "#0f1627"]}},
-        },
-        "dataZoom": [
-            {"type": "inside"},
-            {"type": "slider", "height": 22, "bottom": 16, "borderColor": "#24314f", "textStyle": {"color": "#8a97b4"}},
-        ],
-        "series": [
-            lines("Ground truth", TRUTH_COLOR, truth_data),
-            lines("AI alert (correct)", TP_COLOR, tp),
-            lines("AI alert (false)", FP_COLOR, fp),
-            {
-                "name": "Detection instant",
-                "type": "scatter",
-                "symbol": "triangle",
-                "symbolSize": 11,
-                "z": 3,
-                "itemStyle": {"color": "#facc15"},
-                "data": marks,
-            },
-        ],
+        "legend": {"top": 0, "textStyle": {"color": "#e6ebf5"}, "data": ["Ground truth", "AI alert (correct)", "AI alert (false)", "Detection instant"]},
+        "tooltip": {"trigger": "item", "backgroundColor": "#18223a", "borderColor": "#24314f", "textStyle": {"color": "#e6ebf5"}},
+        "xAxis": {"type": "time", "axisLabel": {"color": "#8a97b4"}, "axisLine": {"lineStyle": {"color": "#24314f"}}, "splitLine": {"show": True, "lineStyle": {"color": "#1b2540"}}},
+        "yAxis": {"type": "category", "data": lanes, "axisLabel": {"color": "#a5b4cf"}, "axisLine": {"lineStyle": {"color": "#24314f"}}, "splitArea": {"show": True, "areaStyle": {"color": ["#121a2e", "#0f1627"]}}},
+        "dataZoom": [{"type": "inside"}, {"type": "slider", "height": 22, "bottom": 16, "borderColor": "#24314f", "textStyle": {"color": "#8a97b4"}}],
+        "series": [lines("Ground truth", TRUTH_COLOR, truth_data), lines("AI alert (correct)", TP_COLOR, tp), lines("AI alert (false)", FP_COLOR, fp), {"name": "Detection instant", "type": "scatter", "symbol": "triangle", "symbolSize": 11, "z": 3, "itemStyle": {"color": "#facc15"}, "data": marks}],
     }
 
 
@@ -140,28 +83,10 @@ def score_bars(scores: dict[str, float], thresholds: dict[str, float]) -> dict[s
         "backgroundColor": "transparent",
         "animation": False,
         "grid": {"left": 150, "right": 40, "top": 10, "bottom": 24},
-        "tooltip": {
-            "trigger": "axis",
-            "backgroundColor": "#18223a",
-            "borderColor": "#24314f",
-            "textStyle": {"color": "#e6ebf5"},
-        },
-        "xAxis": {
-            "type": "value",
-            "min": 0.3,
-            "max": 1.0,
-            "axisLabel": {"color": "#8a97b4"},
-            "splitLine": {"lineStyle": {"color": "#24314f", "type": "dashed"}},
-        },
+        "tooltip": {"trigger": "axis", "backgroundColor": "#18223a", "borderColor": "#24314f", "textStyle": {"color": "#e6ebf5"}},
+        "xAxis": {"type": "value", "min": 0.3, "max": 1.0, "axisLabel": {"color": "#8a97b4"}, "splitLine": {"lineStyle": {"color": "#24314f", "type": "dashed"}}},
         "yAxis": {"type": "category", "data": [k.replace("_", " ") for k in keys], "axisLabel": {"color": "#a5b4cf"}},
-        "series": [
-            {
-                "type": "bar",
-                "data": data,
-                "barWidth": 12,
-                "label": {"show": True, "position": "right", "color": "#e6ebf5", "formatter": "{c}"},
-            }
-        ],
+        "series": [{"type": "bar", "data": data, "barWidth": 12, "label": {"show": True, "position": "right", "color": "#e6ebf5", "formatter": "{c}"}}],
     }
 
 

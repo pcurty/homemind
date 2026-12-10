@@ -1,15 +1,7 @@
 import random
 from collections import deque
 
-from homemind_ai.detectors import (
-    RuleConfig,
-    detect_fridge_failure,
-    detect_intrusion,
-    detect_silent,
-    detect_stuck,
-    detect_windows,
-    run_rules,
-)
+from homemind_ai.detectors import RuleConfig, detect_fridge_failure, detect_intrusion, detect_silent, detect_stuck, detect_windows, run_rules
 from homemind_ai.store import HOUR_MS, MINUTE_MS, SensorStore, Series
 
 T0 = 1_796_600_000_000
@@ -20,9 +12,7 @@ def series(key: str, points: list[tuple[int, float]]) -> Series:
     return Series(key, deque(points, maxlen=12_000))
 
 
-def temps(
-    start: float, slope_per_h: float, minutes: int, noise: float = 0.05, seed: int = 1
-) -> list[tuple[int, float]]:
+def temps(start: float, slope_per_h: float, minutes: int, noise: float = 0.05, seed: int = 1) -> list[tuple[int, float]]:
     rng = random.Random(seed)
 
     return [(T0 + m * MINUTE_MS, round(start + slope_per_h * m / 60 + rng.gauss(0, noise), 1)) for m in range(minutes)]
@@ -41,11 +31,7 @@ def test_store_only_accepts_sensor_topics() -> None:
 
 
 def test_open_window_with_heater_off() -> None:
-    s = {
-        "kitchen/temperature": series("kitchen/temperature", temps(19.5, -12.0, 15)),
-        "kitchen/heater": series("kitchen/heater", [(T0, 0.0)]),
-        "outdoor/temperature": series("outdoor/temperature", [(T0, 2.0)]),
-    }
+    s = {"kitchen/temperature": series("kitchen/temperature", temps(19.5, -12.0, 15)), "kitchen/heater": series("kitchen/heater", [(T0, 0.0)]), "outdoor/temperature": series("outdoor/temperature", [(T0, 2.0)])}
     found = detect_windows(s, T0 + 14 * MINUTE_MS, CFG)
 
     assert [d.type for d in found] == ["window_open"]
@@ -53,10 +39,7 @@ def test_open_window_with_heater_off() -> None:
 
 
 def test_open_window_with_heating_on_is_classified_separately() -> None:
-    s = {
-        "living_room/temperature": series("living_room/temperature", temps(20.5, -9.0, 15)),
-        "living_room/heater": series("living_room/heater", [(T0, 1.0)]),
-    }
+    s = {"living_room/temperature": series("living_room/temperature", temps(20.5, -9.0, 15)), "living_room/heater": series("living_room/heater", [(T0, 1.0)])}
 
     assert [d.type for d in detect_windows(s, T0 + 14 * MINUTE_MS, CFG)] == ["heating_window_open"]
 
@@ -72,13 +55,7 @@ def alarm_house(disarm_after_s: int | None) -> dict[str, Series]:
     door = armed + 3 * HOUR_MS
     alarm = [(armed, 1.0)] + ([(door + disarm_after_s * 1000, 0.0)] if disarm_after_s is not None else [])
 
-    return {
-        "entrance/alarm": series("entrance/alarm", alarm),
-        "entrance/door": series(
-            "entrance/door", [(armed, 1.0), (armed + 20_000, 0.0), (door, 1.0), (door + 15_000, 0.0)]
-        ),
-        "entrance/motion": series("entrance/motion", [(armed, 1.0), (armed + 60_000, 0.0)]),
-    }
+    return {"entrance/alarm": series("entrance/alarm", alarm), "entrance/door": series("entrance/door", [(armed, 1.0), (armed + 20_000, 0.0), (door, 1.0), (door + 15_000, 0.0)]), "entrance/motion": series("entrance/motion", [(armed, 1.0), (armed + 60_000, 0.0)])}
 
 
 def test_intrusion_when_nobody_disarms() -> None:

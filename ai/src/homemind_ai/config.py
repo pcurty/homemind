@@ -40,10 +40,5 @@ class Settings:
             history_h=float(os.getenv("AI_HISTORY_H", str(cls.history_h))),
             eval_every_s=float(os.getenv("AI_EVAL_EVERY_S", str(cls.eval_every_s))),
             eval_window_h=float(os.getenv("AI_EVAL_WINDOW_H", str(cls.eval_window_h))),
-            llm=LlmConfig(
-                base_url=os.getenv("LLM_BASE_URL", LlmConfig.base_url),
-                model=os.getenv("LLM_MODEL", LlmConfig.model),
-                api_key=os.getenv("LLM_API_KEY", ""),
-                timeout_s=float(os.getenv("LLM_TIMEOUT_S", str(LlmConfig.timeout_s))),
-            ),
+            llm=LlmConfig(base_url=os.getenv("LLM_BASE_URL", LlmConfig.base_url), model=os.getenv("LLM_MODEL", LlmConfig.model), api_key=os.getenv("LLM_API_KEY", ""), timeout_s=float(os.getenv("LLM_TIMEOUT_S", str(LlmConfig.timeout_s)))),
         )

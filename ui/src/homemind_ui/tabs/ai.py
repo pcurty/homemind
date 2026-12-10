@@ -38,9 +38,7 @@ _VERDICT_SLOT = r"""
            :label="props.value" />
 </q-td>
 """
-_MESSAGE_SLOT = (
-    r"""<q-td :props="props"><div style="white-space: normal; max-width: 620px">{{ props.value }}</div></q-td>"""
-)
+_MESSAGE_SLOT = r"""<q-td :props="props"><div style="white-space: normal; max-width: 620px">{{ props.value }}</div></q-td>"""
 
 
 def _metric(label: str, hint: str) -> tuple[ui.label, ui.label]:
@@ -71,45 +69,24 @@ def build(feed: MqttFeed, db: Database) -> None:
             ui.label("Detections vs ground truth").classes("hm-section-title")
             ui.space()
 
-            period = (
-                ui.select(
-                    list(PERIODS),
-                    value="Last 24 h",
-                    label="Period (simulated time)",
-                    on_change=lambda: refresh_timeline(),
-                )
-                .props("dense outlined dark")
-                .classes("w-48")
-            )
+            period = ui.select(list(PERIODS), value="Last 24 h", label="Period (simulated time)", on_change=lambda: refresh_timeline()).props("dense outlined dark").classes("w-48")
 
         timeline = ui.echart(timeline_options([], [], set(), datetime.now(UTC))).classes("w-full h-[420px]")
 
-        ui.label(
-            "Pink = injected anomaly (ground truth, never seen by the AI) · green = AI alert matching it · "
-            "red = false alarm · yellow triangle = instant of detection. Drag or scroll to zoom."
-        ).classes("hm-muted text-xs")
+        ui.label("Pink = injected anomaly (ground truth, never seen by the AI) · green = AI alert matching it · red = false alarm · yellow triangle = instant of detection. Drag or scroll to zoom.").classes("hm-muted text-xs")
 
     with ui.row().classes("w-full gap-4 no-wrap max-lg:flex-wrap items-stretch"):
         with ui.card().classes("hm-card p-4 flex-[2] min-w-[340px] gap-1"):
             ui.label("Anomaly score per sensor (Isolation Forest)").classes("hm-section-title")
 
-            model_note = ui.label("model not trained yet (needs one simulated day of history)").classes(
-                "hm-muted text-xs"
-            )
+            model_note = ui.label("model not trained yet (needs one simulated day of history)").classes("hm-muted text-xs")
             scores_chart = ui.echart(score_bars({}, {})).classes("w-full h-72")
 
-            ui.label(
-                "0.5 ≈ ordinary behaviour, → 1 = isolated in few random splits. Red = above the sensor's "
-                "learned threshold."
-            ).classes("hm-muted text-xs")
+            ui.label("0.5 ≈ ordinary behaviour, → 1 = isolated in few random splits. Red = above the sensor's learned threshold.").classes("hm-muted text-xs")
         with ui.card().classes("hm-card p-4 flex-[3] min-w-[380px] gap-1"):
             ui.label("Results per anomaly type").classes("hm-section-title")
 
-            type_table = (
-                ui.table(columns=TYPE_COLUMNS, rows=[], row_key="type", pagination=0, pagination_controls=False)
-                .classes("hm-table w-full")
-                .props("dense flat")
-            )
+            type_table = ui.table(columns=TYPE_COLUMNS, rows=[], row_key="type", pagination=0, pagination_controls=False).classes("hm-table w-full").props("dense flat")
 
     with ui.card().classes("hm-card p-4 w-full gap-2"):
         ui.label("Alerts").classes("hm-section-title")
@@ -125,15 +102,9 @@ def build(feed: MqttFeed, db: Database) -> None:
 
         if isinstance(metrics, dict):
             precision.set_text(pct(metrics.get("precision")))
-            precision_note.set_text(
-                f"{metrics.get('tp_alerts', 0)} correct / "
-                f"{metrics.get('tp_alerts', 0) + metrics.get('fp_alerts', 0)} alerts"
-            )
+            precision_note.set_text(f"{metrics.get('tp_alerts', 0)} correct / {metrics.get('tp_alerts', 0) + metrics.get('fp_alerts', 0)} alerts")
             recall.set_text(pct(metrics.get("recall")))
-            recall_note.set_text(
-                f"{metrics.get('detected_truth', 0)} detected / "
-                f"{metrics.get('detected_truth', 0) + metrics.get('missed_truth', 0)} anomalies"
-            )
+            recall_note.set_text(f"{metrics.get('detected_truth', 0)} detected / {metrics.get('detected_truth', 0) + metrics.get('missed_truth', 0)} anomalies")
             f1.set_text(pct(metrics.get("f1")))
 
             d = metrics.get("mean_delay_min")
@@ -146,16 +117,7 @@ def build(feed: MqttFeed, db: Database) -> None:
             for t, v in metrics.get("per_type", {}).items():
                 md = v.get("mean_delay_min")
 
-                rows.append(
-                    {
-                        "type": AI_LABELS.get(t, t),
-                        "truth": v["truth"],
-                        "detected": v["detected"],
-                        "alerts": v["alerts"],
-                        "true_alerts": v["true_alerts"],
-                        "delay": "—" if md is None else f"{md:.0f} min",
-                    }
-                )
+                rows.append({"type": AI_LABELS.get(t, t), "truth": v["truth"], "detected": v["detected"], "alerts": v["alerts"], "true_alerts": v["true_alerts"], "delay": "—" if md is None else f"{md:.0f} min"})
 
             type_table.update_rows(rows)
 
@@ -163,14 +125,7 @@ def build(feed: MqttFeed, db: Database) -> None:
         alive = stats is not None and time.time() - stats.last_seen < 5
         window = metrics.get("window_h") if isinstance(metrics, dict) else None
 
-        status.set_text(
-            ("AI service online" if alive else "AI service offline")
-            + (
-                f" · evaluated over the last {window / 24:.0f} simulated days, at {metrics.get('computed_at', '')}"
-                if window
-                else ""
-            )
-        )
+        status.set_text(("AI service online" if alive else "AI service offline") + (f" · evaluated over the last {window / 24:.0f} simulated days, at {metrics.get('computed_at', '')}" if window else ""))
 
         scores = buffer.last_data(SCORES_TOPIC)
 
@@ -181,10 +136,7 @@ def build(feed: MqttFeed, db: Database) -> None:
 
             model = scores.get("model", {})
 
-            model_note.set_text(
-                f"{len(model.get('sensors', {}))} models · retrained every 6 simulated hours · "
-                f"last training {model.get('trained_at') or '—'}"
-            )
+            model_note.set_text(f"{len(model.get('sensors', {}))} models · retrained every 6 simulated hours · last training {model.get('trained_at') or '—'}")
 
     async def refresh_timeline() -> None:
         if busy["timeline"]:
@@ -221,12 +173,4 @@ def _alert_row(a: dict[str, Any], false_ids: set[str], metrics: Any) -> dict[str
     verdict = "false alarm" if a["id"] in false_ids else ("correct" if evaluated else "pending")
     where = (a["room"] or "").replace("_", " ") + (f" / {a['sensor']}" if a.get("sensor") else "")
 
-    return {
-        "id": a["id"],
-        "detected": a["detected_ts"].astimezone(HOUSE_TZ).strftime("%a %H:%M"),
-        "type": AI_LABELS.get(a["type"], a["type"]),
-        "where": where,
-        "score": f"{a['score']:.2f}" if a.get("score") is not None else "—",
-        "verdict": verdict,
-        "message": a.get("message") or "",
-    }
+    return {"id": a["id"], "detected": a["detected_ts"].astimezone(HOUSE_TZ).strftime("%a %H:%M"), "type": AI_LABELS.get(a["type"], a["type"]), "where": where, "score": f"{a['score']:.2f}" if a.get("score") is not None else "—", "verdict": verdict, "message": a.get("message") or ""}

@@ -34,11 +34,4 @@ class Settings:
 
         topics = tuple(t.strip() for t in os.getenv("MQTT_TOPICS", "home/#").split(",") if t.strip())
 
-        return cls(
-            mqtt_host=os.getenv("MQTT_HOST", cls.mqtt_host),
-            mqtt_port=int(os.getenv("MQTT_PORT", str(cls.mqtt_port))),
-            mqtt_topics=topics or ("home/#",),
-            ui_host=os.getenv("UI_HOST", cls.ui_host),
-            ui_port=int(os.getenv("UI_PORT", str(cls.ui_port))),
-            database_url=os.getenv("DATABASE_URL", cls.database_url),
-        )
+        return cls(mqtt_host=os.getenv("MQTT_HOST", cls.mqtt_host), mqtt_port=int(os.getenv("MQTT_PORT", str(cls.mqtt_port))), mqtt_topics=topics or ("home/#",), ui_host=os.getenv("UI_HOST", cls.ui_host), ui_port=int(os.getenv("UI_PORT", str(cls.ui_port))), database_url=os.getenv("DATABASE_URL", cls.database_url))

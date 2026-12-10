@@ -16,17 +16,7 @@ WARNING = "#fbbf24"
 NEGATIVE = "#f87171"
 
 # Colour of a topic family in the live feed (by last topic segment or simulator prefix).
-TOPIC_KINDS = {
-    "temperature": "#fb923c",
-    "humidity": "#22d3ee",
-    "motion": "#34d399",
-    "heater": "#f87171",
-    "door": "#facc15",
-    "power": "#c084fc",
-    "sim": ACCENT,
-    "truth": "#f472b6",
-    "other": MUTED,
-}
+TOPIC_KINDS = {"temperature": "#fb923c", "humidity": "#22d3ee", "motion": "#34d399", "heater": "#f87171", "door": "#facc15", "power": "#c084fc", "sim": ACCENT, "truth": "#f472b6", "other": MUTED}
 
 _CSS = f"""
 :root {{
@@ -79,21 +69,8 @@ _TOPIC_CSS = "\n".join(f".hm-topic.k-{kind} {{ color: {color}; }}" for kind, col
 def apply_theme() -> None:
     """Must be called inside a page builder."""
     ui.dark_mode(True)
-    ui.colors(
-        primary=PRIMARY,
-        secondary=ACCENT,
-        accent=ACCENT,
-        positive=POSITIVE,
-        negative=NEGATIVE,
-        warning=WARNING,
-        dark=SURFACE,
-        dark_page=BG,
-    )
-    ui.add_head_html(
-        '<link rel="preconnect" href="https://fonts.googleapis.com">'
-        '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700'
-        '&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">'
-    )
+    ui.colors(primary=PRIMARY, secondary=ACCENT, accent=ACCENT, positive=POSITIVE, negative=NEGATIVE, warning=WARNING, dark=SURFACE, dark_page=BG)
+    ui.add_head_html('<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">')
     ui.add_css(_CSS + _TOPIC_CSS)
 
 

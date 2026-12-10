@@ -73,30 +73,9 @@ def detect_windows(series: dict[str, Series], now: int, cfg: RuleConfig) -> list
         peak = max(v for _, v in window)
         start = next(t for t, v in window if v >= peak - 0.2)
         kind = "heating_window_open" if heating else "window_open"
-        reason = (
-            "while the radiator keeps heating: open window with heating on (energy waste)"
-            if heating
-            else "with the radiator off: a window is probably open"
-        )
+        reason = "while the radiator keeps heating: open window with heating on (energy waste)" if heating else "with the radiator off: a window is probably open"
 
-        out.append(
-            Detection(
-                kind,
-                s.room,
-                "temperature",
-                start,
-                min(1.0, abs(slope) / 15.0),
-                f"{_pretty(s.room)} temperature falling at {abs(slope):.1f} °C/h "
-                f"({peak:.1f} → {temp:.1f} °C) {reason}.",
-                {
-                    "slope_c_per_h": round(slope, 2),
-                    "temperature_c": temp,
-                    "outdoor_c": t_out,
-                    "heater_on": heating,
-                    "series": key,
-                },
-            )
-        )
+        out.append(Detection(kind, s.room, "temperature", start, min(1.0, abs(slope) / 15.0), f"{_pretty(s.room)} temperature falling at {abs(slope):.1f} °C/h ({peak:.1f} → {temp:.1f} °C) {reason}.", {"slope_c_per_h": round(slope, 2), "temperature_c": temp, "outdoor_c": t_out, "heater_on": heating, "series": key}))
 
     return out
 
@@ -142,18 +121,7 @@ def detect_intrusion(series: dict[str, Series], now: int, cfg: RuleConfig) -> li
     room = alarm.room
     what = "door opened" if key.endswith("/door") else f"motion in {key.split('/')[0].replace('_', ' ')}"
 
-    return [
-        Detection(
-            "intrusion",
-            room,
-            None,
-            t,
-            0.95,
-            f"Intrusion suspected: {what} while the alarm was armed, and nobody disarmed it within "
-            f"{cfg.entry_delay_ms // 1000} s.",
-            {"armed_since_ms": armed_since, "trigger": key, "trigger_ms": t},
-        )
-    ]
+    return [Detection("intrusion", room, None, t, 0.95, f"Intrusion suspected: {what} while the alarm was armed, and nobody disarmed it within {cfg.entry_delay_ms // 1000} s.", {"armed_since_ms": armed_since, "trigger": key, "trigger_ms": t})]
 
 
 def detect_stuck(series: dict[str, Series], now: int, cfg: RuleConfig) -> list[Detection]:
@@ -176,18 +144,7 @@ def detect_stuck(series: dict[str, Series], now: int, cfg: RuleConfig) -> list[D
 
             start = t
 
-        out.append(
-            Detection(
-                "stuck_sensor",
-                s.room,
-                s.sensor,
-                start,
-                0.9,
-                f"{_pretty(s.room)} {s.sensor} sensor repeats exactly {run[0][1]:g} for "
-                f"{(now - start) / MINUTE_MS:.0f} min: real readings always carry some noise.",
-                {"value": run[0][1], "identical_readings": cfg.stuck_run, "series": key},
-            )
-        )
+        out.append(Detection("stuck_sensor", s.room, s.sensor, start, 0.9, f"{_pretty(s.room)} {s.sensor} sensor repeats exactly {run[0][1]:g} for {(now - start) / MINUTE_MS:.0f} min: real readings always carry some noise.", {"value": run[0][1], "identical_readings": cfg.stuck_run, "series": key}))
 
     return out
 
@@ -214,8 +171,7 @@ def detect_silent(series: dict[str, Series], now: int, cfg: RuleConfig) -> list[
                 s.sensor,
                 int(s.last[0] + interval),
                 min(1.0, gap / (2 * threshold)),
-                f"{_pretty(s.room)} {s.sensor} sensor silent for {gap / MINUTE_MS:.0f} min "
-                f"(it normally reports every {interval / 1000:.0f} s).",
+                f"{_pretty(s.room)} {s.sensor} sensor silent for {gap / MINUTE_MS:.0f} min (it normally reports every {interval / 1000:.0f} s).",
                 {"last_reading_ms": s.last[0], "typical_interval_s": interval / 1000, "series": key},
             )
         )
@@ -247,14 +203,7 @@ def detect_fridge_failure(series: dict[str, Series], now: int, cfg: RuleConfig) 
 
     return [
         Detection(
-            "fridge_failure",
-            cfg.fridge_room,
-            None,
-            start,
-            0.8,
-            f"No fridge compressor cycle on the electricity meter for {(now - start) / HOUR_MS:.1f} h "
-            "(normally every 35-60 min): the fridge has probably stopped.",
-            {"window_h": cfg.fridge_window_ms / HOUR_MS, "last_cycle_ms": previous[-1] if previous else None},
+            "fridge_failure", cfg.fridge_room, None, start, 0.8, f"No fridge compressor cycle on the electricity meter for {(now - start) / HOUR_MS:.1f} h (normally every 35-60 min): the fridge has probably stopped.", {"window_h": cfg.fridge_window_ms / HOUR_MS, "last_cycle_ms": previous[-1] if previous else None}
         )
     ]
 
