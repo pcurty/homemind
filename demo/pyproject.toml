@@ -1,0 +1,32 @@
+[project]
+name = "homemind-demo"
+version = "0.1.0"
+description = "Records the HomeMind demo video and screenshots with Playwright and ffmpeg."
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "imageio-ffmpeg>=0.6",
+    "playwright>=1.50",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 320  # maximum allowed by ruff: never wrap (user style)
+target-version = "py312"
+
+[tool.ruff.format]
+# Join calls and literals that fit even if they end with a trailing comma.
+skip-magic-trailing-comma = true
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.ruff.lint.isort]
+split-on-trailing-comma = false
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.7",
+]
