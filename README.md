@@ -9,6 +9,19 @@ usually the data: real sensors are slow to deploy, and you never know exactly wh
 the simulator produces realistic data at up to 600 times real speed, and every anomaly it injects is also
 published as ground truth. That makes it possible to measure how well the detection works instead of guessing.
 
+![HomeMind demo](docs/demo.gif)
+
+A kitchen window is left open at x600 speed: the temperature drops, the AI raises an alert, and the assistant
+explains why the kitchen is getting cold. Full video: [docs/demo.mp4](docs/demo.mp4).
+
+| House | Behind the scenes |
+|-------|-------------------|
+| ![House tab](docs/screenshots/house.png) | ![Behind the scenes tab](docs/screenshots/behind-the-scenes.png) |
+| **AI / Alerts** | **Assistant** |
+| ![AI / Alerts tab](docs/screenshots/ai-alerts.png) | ![Assistant tab](docs/screenshots/assistant.png) |
+| **Data** | |
+| ![Data tab](docs/screenshots/data.png) | |
+
 ## Architecture
 
 ```mermaid
@@ -170,6 +183,18 @@ The assistant's tools are also exposed as an MCP server over stdio, for clients 
     }
   }
 }
+```
+
+### Recording the demo
+
+`demo/record_demo.py` drives the UI with Playwright, records it in 1920x1080 and edits the result with ffmpeg
+(title card, subtitles, end card). It writes `docs/demo.mp4`, `docs/demo.gif` and the screenshots above. The whole
+stack must be running, and the LLM loaded so that the first answer is not delayed by the model start-up.
+
+```bash
+cd demo
+uv run playwright install --with-deps chromium
+uv run python record_demo.py --url http://localhost:8080 --github-url github.com/<user>/homemind
 ```
 
 ## Tests
