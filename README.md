@@ -1,5 +1,16 @@
 # HomeMind
 
+[![CI](https://github.com/pcurty/homemind/actions/workflows/ci.yml/badge.svg)](https://github.com/pcurty/homemind/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?logo=cplusplus&logoColor=white)
+![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![MQTT](https://img.shields.io/badge/MQTT-Mosquitto-660066?logo=eclipsemosquitto&logoColor=white)
+![TimescaleDB](https://img.shields.io/badge/TimescaleDB-PostgreSQL-FDB515?logo=postgresql&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-Isolation%20Forest-F7931E?logo=scikitlearn&logoColor=white)
+![Ollama](https://img.shields.io/badge/LLM-Ollama-000000?logo=ollama&logoColor=white)
+![NiceGUI](https://img.shields.io/badge/UI-NiceGUI-5898D4)
+![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+
 HomeMind is a simulated connected home with an anomaly detection layer and a chat assistant on top. Simulated
 ESP32 sensors publish over MQTT, a gateway stores the readings in TimescaleDB, a Python service looks for
 anomalies, and a web UI shows the house, the raw data and what happens between the components.
