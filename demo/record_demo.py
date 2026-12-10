@@ -216,7 +216,7 @@ def main() -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--url", default="http://localhost:8080", help="URL of the HomeMind UI")
-    parser.add_argument("--github-url", default="github.com/PCURTY/homemind", help="link shown on the end card")
+    parser.add_argument("--github-url", default="github.com/pcurty/homemind", help="link shown on the end card")
     parser.add_argument("--keep", action="store_true", help="keep the raw recording and intermediate files")
     args = parser.parse_args()
     main()
