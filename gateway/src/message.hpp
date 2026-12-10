@@ -26,8 +26,7 @@ struct ReadingRow {
 };
 
 /// Validates a sensor payload `{device_id, ts, value, unit}`. On failure returns std::nullopt and fills `error`.
-[[nodiscard]] std::optional<ReadingRow> parse_reading(const SensorTopic& topic, std::string_view payload,
-                                                      std::int64_t received_ms, std::string* error = nullptr);
+[[nodiscard]] std::optional<ReadingRow> parse_reading(const SensorTopic& topic, std::string_view payload, std::int64_t received_ms, std::string* error = nullptr);
 
 /// Ground-truth anomaly published by the simulator on `home/_truth/events` (start, then end).
 struct TruthEventRow {

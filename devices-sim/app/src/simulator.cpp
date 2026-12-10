@@ -36,15 +36,9 @@ std::string_view phase_name(sim::OccupantPhase phase) {
 }
 
 nlohmann::json anomaly_json(const sim::Anomaly& a) {
-    nlohmann::json j = {{"id", a.id},
-                        {"type", sim::to_string(a.type)},
-                        {"room", a.room.empty() ? nlohmann::json(nullptr) : nlohmann::json(a.room)},
-                        {"sensor", a.sensor.empty() ? nlohmann::json(nullptr) : nlohmann::json(a.sensor)},
-                        {"start", a.start_ms >= 0 ? nlohmann::json(core::format_iso8601_utc(a.start_ms)) : nullptr},
-                        {"end", a.end_ms >= 0 ? nlohmann::json(core::format_iso8601_utc(a.end_ms)) : nullptr}};
+    nlohmann::json j = {{"id", a.id}, {"type", sim::to_string(a.type)}, {"room", a.room.empty() ? nlohmann::json(nullptr) : nlohmann::json(a.room)}, {"sensor", a.sensor.empty() ? nlohmann::json(nullptr) : nlohmann::json(a.sensor)}, {"start", a.start_ms >= 0 ? nlohmann::json(core::format_iso8601_utc(a.start_ms)) : nullptr}, {"end", a.end_ms >= 0 ? nlohmann::json(core::format_iso8601_utc(a.end_ms)) : nullptr}};
 
-    j["details"] = {{"planned_duration_min", static_cast<double>(a.duration_ms) / 60'000.0},
-                    {"requested", core::format_iso8601_utc(a.requested_ms)}};
+    j["details"] = {{"planned_duration_min", static_cast<double>(a.duration_ms) / 60'000.0}, {"requested", core::format_iso8601_utc(a.requested_ms)}};
     if (!a.sensor_topic.empty()) {
         j["details"]["topic"] = a.sensor_topic;
     }
@@ -54,13 +48,7 @@ nlohmann::json anomaly_json(const sim::Anomaly& a) {
 
 }
 
-Simulator::Simulator(AppConfig config, core::ITransport& transport, std::int64_t start_ms)
-    : config_(std::move(config)),
-      transport_(transport),
-      weather_(std::make_unique<sim::RealWeatherOutdoor>(config_.fallback_weather, config_.house.tz)),
-      clock_(start_ms, config_.simulation.speed),
-      physics_ms_(start_ms),
-      seed_(config_.simulation.seed) {
+Simulator::Simulator(AppConfig config, core::ITransport& transport, std::int64_t start_ms) : config_(std::move(config)), transport_(transport), weather_(std::make_unique<sim::RealWeatherOutdoor>(config_.fallback_weather, config_.house.tz)), clock_(start_ms, config_.simulation.speed), physics_ms_(start_ms), seed_(config_.simulation.seed) {
     build_world(seed_);
 }
 
@@ -77,8 +65,7 @@ void Simulator::build_world(std::uint32_t seed) {
     }
 
     nodes_.clear();
-    house_ = std::make_unique<sim::House>(config_.house, config_.rooms, std::make_unique<OutdoorView>(*weather_), seed,
-                                          physics_ms_);
+    house_ = std::make_unique<sim::House>(config_.house, config_.rooms, std::make_unique<OutdoorView>(*weather_), seed, physics_ms_);
     seed_ = seed;
     build_nodes();
     engine_ = std::make_unique<sim::AnomalyEngine>(*house_, *this, config_.anomalies, seed);
@@ -123,24 +110,19 @@ void Simulator::build_nodes() {
             const auto& id = device.device_id;
 
             if (s.type == "temperature") {
-                auto src = outdoor ? std::function<double()>([h] { return h->outdoor().temperature_c; })
-                                   : std::function<double()>([h, r] { return h->room(r).temperature_c; });
+                auto src = outdoor ? std::function<double()>([h] { return h->outdoor().temperature_c; }) : std::function<double()>([h, r] { return h->room(r).temperature_c; });
 
                 sensor = std::make_unique<sim::SimAnalogSensor>(id, topic, "°C", src, analog, seed);
             } else if (s.type == "humidity") {
-                auto src = outdoor ? std::function<double()>([h] { return h->outdoor().humidity_pct; })
-                                   : std::function<double()>([h, r] { return h->room(r).humidity_pct; });
+                auto src = outdoor ? std::function<double()>([h] { return h->outdoor().humidity_pct; }) : std::function<double()>([h, r] { return h->room(r).humidity_pct; });
 
                 sensor = std::make_unique<sim::SimAnalogSensor>(id, topic, "%", src, analog, seed);
             } else if (s.type == "power") {
-                sensor =
-                    std::make_unique<sim::SimAnalogSensor>(id, topic, "W", [h] { return h->power_w(); }, analog, seed);
+                sensor = std::make_unique<sim::SimAnalogSensor>(id, topic, "W", [h] { return h->power_w(); }, analog, seed);
             } else if (s.type == "motion") {
-                sensor =
-                    std::make_unique<sim::SimBinarySensor>(id, topic, [h, r] { return h->room(r).motion; }, binary);
+                sensor = std::make_unique<sim::SimBinarySensor>(id, topic, [h, r] { return h->room(r).motion; }, binary);
             } else if (s.type == "heater") {
-                sensor =
-                    std::make_unique<sim::SimBinarySensor>(id, topic, [h, r] { return h->room(r).heater_on; }, binary);
+                sensor = std::make_unique<sim::SimBinarySensor>(id, topic, [h, r] { return h->room(r).heater_on; }, binary);
             } else if (s.type == "door") {
                 sensor = std::make_unique<sim::SimBinarySensor>(id, topic, [h] { return h->door_open(); }, binary);
             } else if (s.type == "alarm") {
@@ -196,8 +178,7 @@ void Simulator::publish_truth(const std::vector<sim::TruthEvent>& events) {
         j["status"] = e.ended ? "ended" : "started";
         // QoS 1: the evaluation of the AI depends on every ground-truth event reaching the database.
         transport_.publish(topic, j.dump(), 1, false);
-        spdlog::info("truth: {} {} ({}{})", sim::to_string(e.anomaly.type), e.ended ? "ended" : "started",
-                     e.anomaly.room, e.anomaly.sensor.empty() ? "" : "/" + e.anomaly.sensor);
+        spdlog::info("truth: {} {} ({}{})", sim::to_string(e.anomaly.type), e.ended ? "ended" : "started", e.anomaly.room, e.anomaly.sensor.empty() ? "" : "/" + e.anomaly.sensor);
     }
 }
 
@@ -311,15 +292,7 @@ std::string Simulator::state_json(std::int64_t wall_ms) const {
     nlohmann::json heated = nlohmann::json::array();
 
     for (const auto& r : h.rooms()) {
-        rooms.push_back({{"id", r.config.id},
-                         {"name", r.config.name},
-                         {"temperature_c", r.temperature_c},
-                         {"humidity_pct", r.humidity_pct},
-                         {"setpoint_c", r.thermostat.setpoint()},
-                         {"heater_on", r.heater_on},
-                         {"motion", r.motion},
-                         {"window_open", r.window_open},
-                         {"heater_forced", r.heater_forced}});
+        rooms.push_back({{"id", r.config.id}, {"name", r.config.name}, {"temperature_c", r.temperature_c}, {"humidity_pct", r.humidity_pct}, {"setpoint_c", r.thermostat.setpoint()}, {"heater_on", r.heater_on}, {"motion", r.motion}, {"window_open", r.window_open}, {"heater_forced", r.heater_forced}});
         if (r.config.heater_kw > 0 && r.config.role != sim::RoomRole::Entrance) {
             heated.push_back(r.config.id);
         }
@@ -348,27 +321,12 @@ std::string Simulator::state_json(std::int64_t wall_ms) const {
         {"seed", seed_},
         {"weather_source", h.outdoor_source()},
         {"outdoor", {{"temperature_c", h.outdoor().temperature_c}, {"humidity_pct", h.outdoor().humidity_pct}}},
-        {"occupant",
-         {{"phase", phase_name(occ.phase)},
-          {"activity", sim::to_string(occ.activity)},
-          {"room", occ.room >= 0 ? nlohmann::json(h.room(static_cast<std::size_t>(occ.room)).config.id) : nullptr},
-          {"asleep", occ.asleep}}},
+        {"occupant", {{"phase", phase_name(occ.phase)}, {"activity", sim::to_string(occ.activity)}, {"room", occ.room >= 0 ? nlohmann::json(h.room(static_cast<std::size_t>(occ.room)).config.id) : nullptr}, {"asleep", occ.asleep}}},
         {"alarm_armed", h.alarm_armed()},
         {"door_open", h.door_open()},
         {"power_w", h.power_w()},
-        {"appliances",
-         {{"fridge", h.fridge().running()},
-          {"fridge_failed", h.fridge().failed()},
-          {"oven", h.oven().on()},
-          {"hob", h.hob().on()},
-          {"kettle", h.kettle().on()},
-          {"tv", h.tv_on()},
-          {"lights", h.lights_on()}}},
-        {"intruder",
-         {{"active", in.active},
-          {"pending", in.pending},
-          {"room",
-           in.active && in.room >= 0 ? nlohmann::json(h.room(static_cast<std::size_t>(in.room)).config.id) : nullptr}}},
+        {"appliances", {{"fridge", h.fridge().running()}, {"fridge_failed", h.fridge().failed()}, {"oven", h.oven().on()}, {"hob", h.hob().on()}, {"kettle", h.kettle().on()}, {"tv", h.tv_on()}, {"lights", h.lights_on()}}},
+        {"intruder", {{"active", in.active}, {"pending", in.pending}, {"room", in.active && in.room >= 0 ? nlohmann::json(h.room(static_cast<std::size_t>(in.room)).config.id) : nullptr}}},
         {"rooms", rooms},
         {"anomalies", anomalies},
         {"random_anomalies", engine_->random_enabled()},
@@ -407,11 +365,7 @@ std::string Simulator::status_line() const {
     const auto local = sim::to_local(physics_ms_, h.time_zone());
     const auto st = stats();
 
-    return fmt::format(
-        "{:02d}/{:02d} {:05.2f}h x{} | out={:.1f}°C ({}) |{} | {} @ {} | {:.0f} W | anomalies={} | pub={}",
-        local.date.day, local.date.month, local.hour, clock_.speed(), h.outdoor().temperature_c, h.outdoor_source(),
-        temps, sim::to_string(occ.activity), occ.room >= 0 ? h.room(static_cast<std::size_t>(occ.room)).config.id : "-",
-        h.power_w(), engine_->active().size(), st.published);
+    return fmt::format("{:02d}/{:02d} {:05.2f}h x{} | out={:.1f}°C ({}) |{} | {} @ {} | {:.0f} W | anomalies={} | pub={}", local.date.day, local.date.month, local.hour, clock_.speed(), h.outdoor().temperature_c, h.outdoor_source(), temps, sim::to_string(occ.activity), occ.room >= 0 ? h.room(static_cast<std::size_t>(occ.room)).config.id : "-", h.power_w(), engine_->active().size(), st.published);
 }
 
 }

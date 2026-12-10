@@ -25,8 +25,7 @@ double relax(double value, double equilibrium, double tau_h, double dt_s) {
     return equilibrium + (value - equilibrium) * std::exp(-(dt_s / 3600.0) / tau_h);
 }
 
-double thermal_step(double temperature_c, double outdoor_c, double heat_kw, double tau_h, double c_per_kwh,
-                    double dt_s) {
+double thermal_step(double temperature_c, double outdoor_c, double heat_kw, double tau_h, double c_per_kwh, double dt_s) {
     return relax(temperature_c, outdoor_c + tau_h * c_per_kwh * heat_kw, tau_h, dt_s);
 }
 
@@ -44,8 +43,7 @@ double vapour_density(double relative_humidity_pct, double temperature_c) {
     return relative_humidity_pct / 100.0 * saturation_vapour_density(temperature_c);
 }
 
-double humidity_step(double vapour_g_m3, double outdoor_vapour_g_m3, double source_g_per_h, double volume_m3,
-                     double tau_vent_h, double dt_s) {
+double humidity_step(double vapour_g_m3, double outdoor_vapour_g_m3, double source_g_per_h, double volume_m3, double tau_vent_h, double dt_s) {
     const double equilibrium = outdoor_vapour_g_m3 + tau_vent_h * source_g_per_h / std::max(volume_m3, 1.0);
 
     return relax(vapour_g_m3, equilibrium, tau_vent_h, dt_s);

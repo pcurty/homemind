@@ -73,8 +73,7 @@ LocalTime to_local(std::int64_t utc_ms, const TimeZone& tz) {
     const std::int64_t days = floor_div(local_ms, kMsPerDay);
     const std::int64_t ms_of_day = local_ms - days * kMsPerDay;
 
-    return {days, civil_from_days(days), weekday_from_days(days),
-            static_cast<double>(ms_of_day) / static_cast<double>(kMsPerHour)};
+    return {days, civil_from_days(days), weekday_from_days(days), static_cast<double>(ms_of_day) / static_cast<double>(kMsPerHour)};
 }
 
 }

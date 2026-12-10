@@ -4,8 +4,7 @@
 
 namespace homemind::core {
 
-SensorBase::SensorBase(std::string device_id, std::string topic, std::string unit, PublishPolicy policy)
-    : device_id_(std::move(device_id)), topic_(std::move(topic)), unit_(std::move(unit)), policy_(policy) {}
+SensorBase::SensorBase(std::string device_id, std::string topic, std::string unit, PublishPolicy policy) : device_id_(std::move(device_id)), topic_(std::move(topic)), unit_(std::move(unit)), policy_(policy) {}
 
 std::optional<Reading> SensorBase::poll(std::int64_t now_ms) {
     const bool period_elapsed = !last_publish_ms_ || (now_ms - *last_publish_ms_) >= policy_.period_ms;

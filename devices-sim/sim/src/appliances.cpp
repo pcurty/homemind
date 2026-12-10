@@ -6,8 +6,7 @@ namespace homemind::sim {
 
 void Fridge::step(std::int64_t now_ms, std::mt19937& rng) {
     if (next_toggle_ms_ < 0) {
-        next_toggle_ms_ =
-            now_ms + static_cast<std::int64_t>(std::uniform_real_distribution<double>(0, 30)(rng) * kMsPerMinute);
+        next_toggle_ms_ = now_ms + static_cast<std::int64_t>(std::uniform_real_distribution<double>(0, 30)(rng) * kMsPerMinute);
 
         return;
     }
@@ -18,8 +17,7 @@ void Fridge::step(std::int64_t now_ms, std::mt19937& rng) {
 
     running_ = !running_;
 
-    const double minutes = running_ ? std::uniform_real_distribution<double>(10, 18)(rng)
-                                    : std::uniform_real_distribution<double>(25, 45)(rng);
+    const double minutes = running_ ? std::uniform_real_distribution<double>(10, 18)(rng) : std::uniform_real_distribution<double>(25, 45)(rng);
 
     compressor_w_ = std::uniform_real_distribution<double>(95, 120)(rng);
     next_toggle_ms_ = now_ms + static_cast<std::int64_t>(minutes * kMsPerMinute);

@@ -21,8 +21,6 @@ TEST(Config, MissingFileIsAReadableError) {
 
 TEST(Config, StartTime) {
     EXPECT_EQ(parse_start_time("now", 123), 123);
-    EXPECT_EQ(parse_start_time("2026-12-07T05:30:00Z", 0),
-              homemind::sim::days_from_civil(2026, 12, 7) * homemind::sim::kMsPerDay + 5 * homemind::sim::kMsPerHour +
-                  30 * homemind::sim::kMsPerMinute);
+    EXPECT_EQ(parse_start_time("2026-12-07T05:30:00Z", 0), homemind::sim::days_from_civil(2026, 12, 7) * homemind::sim::kMsPerDay + 5 * homemind::sim::kMsPerHour + 30 * homemind::sim::kMsPerMinute);
     EXPECT_THROW((void)parse_start_time("tomorrow", 0), std::runtime_error);
 }

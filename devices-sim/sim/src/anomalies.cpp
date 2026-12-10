@@ -8,9 +8,7 @@ namespace homemind::sim {
 
 namespace {
 
-constexpr std::array<AnomalyType, 6> kTypes = {AnomalyType::WindowOpen,   AnomalyType::HeatingWindowOpen,
-                                               AnomalyType::Intrusion,    AnomalyType::StuckSensor,
-                                               AnomalyType::SilentSensor, AnomalyType::FridgeFailure};
+constexpr std::array<AnomalyType, 6> kTypes = {AnomalyType::WindowOpen, AnomalyType::HeatingWindowOpen, AnomalyType::Intrusion, AnomalyType::StuckSensor, AnomalyType::SilentSensor, AnomalyType::FridgeFailure};
 
 bool is_window(AnomalyType t) {
     return t == AnomalyType::WindowOpen || t == AnomalyType::HeatingWindowOpen;
@@ -74,8 +72,7 @@ const std::array<AnomalyType, 6>& all_anomaly_types() {
     return kTypes;
 }
 
-AnomalyEngine::AnomalyEngine(House& house, ISensorFaults& sensors, AnomalyConfig config, std::uint32_t seed)
-    : house_(house), sensors_(sensors), config_(config), rng_(seed ^ 0x5eedu) {}
+AnomalyEngine::AnomalyEngine(House& house, ISensorFaults& sensors, AnomalyConfig config, std::uint32_t seed) : house_(house), sensors_(sensors), config_(config), rng_(seed ^ 0x5eedu) {}
 
 std::vector<std::string> AnomalyEngine::heated_rooms() const {
     std::vector<std::string> out;
@@ -159,8 +156,7 @@ std::string AnomalyEngine::inject(const AnomalyRequest& request, std::int64_t no
         throw std::invalid_argument(std::string(to_string(request.type)) + " already active on this target");
     }
 
-    a.duration_ms = request.duration_min > 0 ? static_cast<std::int64_t>(request.duration_min * kMsPerMinute)
-                                             : default_duration_ms(request.type);
+    a.duration_ms = request.duration_min > 0 ? static_cast<std::int64_t>(request.duration_min * kMsPerMinute) : default_duration_ms(request.type);
     a.id = "evt-" + std::to_string(now_ms / 1000) + "-" + std::to_string(++counter_);
 
     if (a.type == AnomalyType::Intrusion) {
@@ -178,10 +174,7 @@ void AnomalyEngine::start(Anomaly& a, std::int64_t now_ms) {
     a.start_ms = now_ms;
     switch (a.type) {
         case AnomalyType::WindowOpen:
-        case AnomalyType::HeatingWindowOpen:
-            house_.set_window(static_cast<std::size_t>(house_.index_of(a.room)), true,
-                              a.type == AnomalyType::HeatingWindowOpen);
-            break;
+        case AnomalyType::HeatingWindowOpen: house_.set_window(static_cast<std::size_t>(house_.index_of(a.room)), true, a.type == AnomalyType::HeatingWindowOpen); break;
         case AnomalyType::StuckSensor: sensors_.set_fault(a.sensor_topic, SensorFault::Stuck); break;
         case AnomalyType::SilentSensor: sensors_.set_fault(a.sensor_topic, SensorFault::Silent); break;
         case AnomalyType::FridgeFailure: house_.set_fridge_failed(true); break;
@@ -194,9 +187,7 @@ void AnomalyEngine::start(Anomaly& a, std::int64_t now_ms) {
 void AnomalyEngine::finish(Anomaly& a, std::int64_t now_ms) {
     switch (a.type) {
         case AnomalyType::WindowOpen:
-        case AnomalyType::HeatingWindowOpen:
-            house_.set_window(static_cast<std::size_t>(house_.index_of(a.room)), false);
-            break;
+        case AnomalyType::HeatingWindowOpen: house_.set_window(static_cast<std::size_t>(house_.index_of(a.room)), false); break;
         case AnomalyType::StuckSensor:
         case AnomalyType::SilentSensor: sensors_.set_fault(a.sensor_topic, SensorFault::None); break;
         case AnomalyType::FridgeFailure: house_.set_fridge_failed(false); break;
@@ -237,9 +228,7 @@ void AnomalyEngine::maybe_inject_random(std::int64_t now_ms) {
     next_random_ms_ = now_ms + static_cast<std::int64_t>(gap(rng_) * kMsPerHour);
 
     AnomalyRequest r{kTypes[std::uniform_int_distribution<std::size_t>(0, kTypes.size() - 1)(rng_)], "", "", 0.0};
-    auto pick = [this](const std::vector<std::string>& v) {
-        return v.empty() ? std::string() : v[std::uniform_int_distribution<std::size_t>(0, v.size() - 1)(rng_)];
-    };
+    auto pick = [this](const std::vector<std::string>& v) { return v.empty() ? std::string() : v[std::uniform_int_distribution<std::size_t>(0, v.size() - 1)(rng_)]; };
 
     if (is_window(r.type)) {
         r.room = pick(heated_rooms());

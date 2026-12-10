@@ -27,13 +27,7 @@ T get_or(const YAML::Node& node, const char* key, T fallback) {
 // (DHT22 / SHT31 probes, HC-SR501 PIR, reed switch, Linky TIC reader).
 SensorConfig sensor_defaults(const std::string& type) {
     static const std::map<std::string, SensorConfig> defaults = {
-        {"temperature", {"temperature", 60.0, 0.1, 0.1}},
-        {"humidity", {"humidity", 120.0, 0.6, 0.1}},
-        {"power", {"power", 30.0, 3.0, 1.0}},
-        {"motion", {"motion", 300.0, 0.0, 0.0}},
-        {"heater", {"heater", 300.0, 0.0, 0.0}},
-        {"door", {"door", 300.0, 0.0, 0.0}},
-        {"alarm", {"alarm", 300.0, 0.0, 0.0}},
+        {"temperature", {"temperature", 60.0, 0.1, 0.1}}, {"humidity", {"humidity", 120.0, 0.6, 0.1}}, {"power", {"power", 30.0, 3.0, 1.0}}, {"motion", {"motion", 300.0, 0.0, 0.0}}, {"heater", {"heater", 300.0, 0.0, 0.0}}, {"door", {"door", 300.0, 0.0, 0.0}}, {"alarm", {"alarm", 300.0, 0.0, 0.0}},
     };
 
     const auto it = defaults.find(type);
@@ -115,8 +109,7 @@ std::int64_t parse_start_time(const std::string& text, std::int64_t now_ms) {
         throw std::runtime_error("invalid start time '" + text + "' (expected now or YYYY-MM-DDTHH:MM:SSZ)");
     }
 
-    return sim::days_from_civil(y, mo, d) * sim::kMsPerDay + h * sim::kMsPerHour + mi * sim::kMsPerMinute +
-           s * sim::kMsPerSecond;
+    return sim::days_from_civil(y, mo, d) * sim::kMsPerDay + h * sim::kMsPerHour + mi * sim::kMsPerMinute + s * sim::kMsPerSecond;
 }
 
 AppConfig load_config(const std::string& path) {
@@ -176,12 +169,9 @@ AppConfig load_config(const std::string& path) {
         const auto routine = root["routine"];
 
         cfg.house.routine.daily_shift_min = get_or(routine, "daily_shift_min", cfg.house.routine.daily_shift_min);
-        cfg.house.routine.boundary_jitter_min =
-            get_or(routine, "boundary_jitter_min", cfg.house.routine.boundary_jitter_min);
-        cfg.house.routine.unexpected_outing_prob =
-            get_or(routine, "unexpected_outing_prob", cfg.house.routine.unexpected_outing_prob);
-        cfg.house.routine.weekend_outing_prob =
-            get_or(routine, "weekend_outing_prob", cfg.house.routine.weekend_outing_prob);
+        cfg.house.routine.boundary_jitter_min = get_or(routine, "boundary_jitter_min", cfg.house.routine.boundary_jitter_min);
+        cfg.house.routine.unexpected_outing_prob = get_or(routine, "unexpected_outing_prob", cfg.house.routine.unexpected_outing_prob);
+        cfg.house.routine.weekend_outing_prob = get_or(routine, "weekend_outing_prob", cfg.house.routine.weekend_outing_prob);
 
         const auto anomalies = root["anomalies"];
 

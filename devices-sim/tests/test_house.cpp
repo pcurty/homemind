@@ -28,9 +28,7 @@ RoomConfig room(const char* id, RoomRole role, double heater_kw, double comfort)
 }
 
 std::unique_ptr<House> make_house(std::uint32_t seed, std::int64_t start = kMonday) {
-    std::vector<RoomConfig> rooms = {
-        room("living_room", RoomRole::Living, 2.0, 20.5), room("kitchen", RoomRole::Kitchen, 1.5, 19.5),
-        room("bedroom", RoomRole::Bedroom, 1.0, 19.0), room("entrance", RoomRole::Entrance, 0.75, 17.0)};
+    std::vector<RoomConfig> rooms = {room("living_room", RoomRole::Living, 2.0, 20.5), room("kitchen", RoomRole::Kitchen, 1.5, 19.5), room("bedroom", RoomRole::Bedroom, 1.0, 19.0), room("entrance", RoomRole::Entrance, 0.75, 17.0)};
 
     rooms[1].tau_window_h = 1.2;
     rooms[3].tau_h = 6.0;
@@ -39,8 +37,7 @@ std::unique_ptr<House> make_house(std::uint32_t seed, std::int64_t start = kMond
     rooms[3].night_c = 16.0;
     rooms[3].away_c = 15.0;
 
-    return std::make_unique<House>(
-        HouseConfig{}, rooms, std::make_unique<SyntheticOutdoor>(SyntheticOutdoor::Params{}, TimeZone{}), seed, start);
+    return std::make_unique<House>(HouseConfig{}, rooms, std::make_unique<SyntheticOutdoor>(SyntheticOutdoor::Params{}, TimeZone{}), seed, start);
 }
 
 // Runs the house until `until` and calls `check` after every step.
@@ -123,13 +120,11 @@ TEST(House, OpenWindowCoolsFastAndTheValveCutsTheHeater) {
     const double before = h->room(kitchen).temperature_c;
 
     h->set_window(kitchen, true);
-    run(*h, t0 + kMsPerHour, t0 + kMsPerHour + 30 * kMsPerMinute,
-        [&](std::int64_t) { ASSERT_FALSE(h->room(kitchen).heater_on); });
+    run(*h, t0 + kMsPerHour, t0 + kMsPerHour + 30 * kMsPerMinute, [&](std::int64_t) { ASSERT_FALSE(h->room(kitchen).heater_on); });
     EXPECT_LT(h->room(kitchen).temperature_c, before - 3.0);
 
     h->set_window(kitchen, true, true);
-    run(*h, t0 + 90 * kMsPerMinute, t0 + 100 * kMsPerMinute,
-        [&](std::int64_t) { ASSERT_TRUE(h->room(kitchen).heater_on); });
+    run(*h, t0 + 90 * kMsPerMinute, t0 + 100 * kMsPerMinute, [&](std::int64_t) { ASSERT_TRUE(h->room(kitchen).heater_on); });
 }
 
 TEST(House, FridgeCyclesThenDiesWhenFailed) {
@@ -140,8 +135,7 @@ TEST(House, FridgeCyclesThenDiesWhenFailed) {
     EXPECT_GT(running_steps, 100);
     EXPECT_LT(running_steps, 4 * 360 * 2 / 3);
     h->set_fridge_failed(true);
-    run(*h, kMonday + 4 * kMsPerHour, kMonday + 6 * kMsPerHour,
-        [&](std::int64_t) { ASSERT_DOUBLE_EQ(h->fridge().power_w(), 0.0); });
+    run(*h, kMonday + 4 * kMsPerHour, kMonday + 6 * kMsPerHour, [&](std::int64_t) { ASSERT_DOUBLE_EQ(h->fridge().power_w(), 0.0); });
 }
 
 TEST(House, IntrusionOnlyHappensDuringAnAbsence) {
@@ -191,8 +185,7 @@ TEST(House, MeterAddsUpAllLoads) {
 TEST(SimSensors, AnalogIsNoisyAndQuantized) {
     double truth = 21.234;
 
-    sim::SimAnalogSensor sensor(
-        "esp32-kitchen-01", "home/kitchen/temperature", "°C", [&] { return truth; }, {0.1, 0.1, {1000, false}}, 99);
+    sim::SimAnalogSensor sensor("esp32-kitchen-01", "home/kitchen/temperature", "°C", [&] { return truth; }, {0.1, 0.1, {1000, false}}, 99);
 
     double sum = 0;
 

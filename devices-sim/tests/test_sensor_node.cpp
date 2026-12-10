@@ -35,8 +35,7 @@ struct FakeTransport final : ITransport {
 
 class ScriptedSensor final : public SensorBase {
 public:
-    ScriptedSensor(PublishPolicy policy, Value* source)
-        : SensorBase("dev-1", "home/test/x", "u", policy), src_(source) {}
+    ScriptedSensor(PublishPolicy policy, Value* source) : SensorBase("dev-1", "home/test/x", "u", policy), src_(source) {}
     int measures{0};
 
 protected:

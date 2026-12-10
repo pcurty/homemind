@@ -26,8 +26,7 @@ TEST(Iso8601, BeforeEpoch) {
 TEST(ReadingJson, NumericValue) {
     const Reading r{"esp32-kitchen-01", 0, 21.37, "°C"};
 
-    EXPECT_EQ(to_json(r),
-              R"({"device_id":"esp32-kitchen-01","ts":"1970-01-01T00:00:00.000Z","value":21.37,"unit":"°C"})");
+    EXPECT_EQ(to_json(r), R"({"device_id":"esp32-kitchen-01","ts":"1970-01-01T00:00:00.000Z","value":21.37,"unit":"°C"})");
 }
 
 TEST(ReadingJson, BooleanValue) {

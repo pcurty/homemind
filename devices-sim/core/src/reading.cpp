@@ -71,8 +71,7 @@ std::string format_iso8601_utc(std::int64_t ts_ms) {
 
     char buf[40];
 
-    std::snprintf(buf, sizeof(buf), "%04lld-%02u-%02uT%02d:%02d:%02d.%03dZ", static_cast<long long>(date.year),
-                  date.month, date.day, hh, mm, ss, ms);
+    std::snprintf(buf, sizeof(buf), "%04lld-%02u-%02uT%02d:%02d:%02d.%03dZ", static_cast<long long>(date.year), date.month, date.day, hh, mm, ss, ms);
 
     return buf;
 }

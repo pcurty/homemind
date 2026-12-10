@@ -16,8 +16,7 @@ namespace {
 constexpr std::int64_t kMonday = 1796598000000;  // 2026-12-07 00:00 Lyon
 
 struct FakeFaults final : ISensorFaults {
-    std::map<std::string, SensorFault> faults{{"home/kitchen/temperature", SensorFault::None},
-                                              {"home/kitchen/motion", SensorFault::None}};
+    std::map<std::string, SensorFault> faults{{"home/kitchen/temperature", SensorFault::None}, {"home/kitchen/motion", SensorFault::None}};
     bool set_fault(const std::string& topic, SensorFault f) override {
         faults[topic] = f;
 
@@ -67,11 +66,7 @@ std::unique_ptr<House> make_house(std::int64_t start) {
         return r;
     };
 
-    return std::make_unique<House>(
-        HouseConfig{},
-        std::vector<RoomConfig>{room("living_room", RoomRole::Living), room("kitchen", RoomRole::Kitchen),
-                                room("bedroom", RoomRole::Bedroom), room("entrance", RoomRole::Entrance)},
-        std::make_unique<SyntheticOutdoor>(SyntheticOutdoor::Params{}, TimeZone{}), 9, start);
+    return std::make_unique<House>(HouseConfig{}, std::vector<RoomConfig>{room("living_room", RoomRole::Living), room("kitchen", RoomRole::Kitchen), room("bedroom", RoomRole::Bedroom), room("entrance", RoomRole::Entrance)}, std::make_unique<SyntheticOutdoor>(SyntheticOutdoor::Params{}, TimeZone{}), 9, start);
 }
 
 std::vector<TruthEvent> run(House& h, AnomalyEngine& e, std::int64_t from, std::int64_t to) {
@@ -92,8 +87,7 @@ std::vector<TruthEvent> run(House& h, AnomalyEngine& e, std::int64_t from, std::
 TEST(FaultableSensor, StuckRepeatsTheLastHealthyValueAndSilentPublishesNothing) {
     double truth = 20.0;
 
-    FaultableSensor s(std::make_unique<SimAnalogSensor>(
-        "d", "home/k/temperature", "°C", [&] { return truth; }, SimAnalogSensor::Params{0.0, 0.1, {1000, false}}, 1));
+    FaultableSensor s(std::make_unique<SimAnalogSensor>("d", "home/k/temperature", "°C", [&] { return truth; }, SimAnalogSensor::Params{0.0, 0.1, {1000, false}}, 1));
 
     ASSERT_EQ(std::get<double>(s.poll(0)->value), 20.0);
     s.set_fault(SensorFault::Stuck);
@@ -149,8 +143,7 @@ TEST(AnomalyEngine, RejectsInvalidOrDuplicateRequests) {
 
     EXPECT_THROW(e.inject({AnomalyType::WindowOpen, "garage", "", 0}, kMonday), std::invalid_argument);
     EXPECT_THROW(e.inject({AnomalyType::StuckSensor, "", "home/kitchen/motion", 0}, kMonday), std::invalid_argument);
-    EXPECT_THROW(e.inject({AnomalyType::SilentSensor, "", "home/nowhere/temperature", 0}, kMonday),
-                 std::invalid_argument);
+    EXPECT_THROW(e.inject({AnomalyType::SilentSensor, "", "home/nowhere/temperature", 0}, kMonday), std::invalid_argument);
     e.inject({AnomalyType::WindowOpen, "kitchen", "", 0}, kMonday);
     EXPECT_THROW(e.inject({AnomalyType::HeatingWindowOpen, "kitchen", "", 0}, kMonday), std::invalid_argument);
 }
@@ -232,8 +225,7 @@ TEST(Simulator, CommandsDriveTheWorldAndPublishGroundTruth) {
     const auto r = sim.handle_command(R"({"cmd":"inject","type":"window_open","room":"kitchen","duration_min":15})");
 
     EXPECT_TRUE(r.ok) << r.message;
-    EXPECT_TRUE(
-        sim.handle_command(R"({"cmd":"inject","type":"silent_sensor","room":"bedroom","sensor":"humidity"})").ok);
+    EXPECT_TRUE(sim.handle_command(R"({"cmd":"inject","type":"silent_sensor","room":"bedroom","sensor":"humidity"})").ok);
 
     auto truth = transport.on("home/_truth/events");
 

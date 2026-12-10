@@ -53,8 +53,7 @@ bool RealWeatherOutdoor::has_data() const {
 }
 
 OutdoorConditions RealWeatherOutdoor::interpolate(std::int64_t ts_ms) const {
-    auto it = std::lower_bound(samples_.begin(), samples_.end(), ts_ms,
-                               [](const WeatherSample& s, std::int64_t t) { return s.ts_ms < t; });
+    auto it = std::lower_bound(samples_.begin(), samples_.end(), ts_ms, [](const WeatherSample& s, std::int64_t t) { return s.ts_ms < t; });
 
     if (it == samples_.begin()) {
         return {it->temperature_c, it->humidity_pct};
@@ -68,8 +67,7 @@ OutdoorConditions RealWeatherOutdoor::interpolate(std::int64_t ts_ms) const {
     const auto& a = *(it - 1);
     const double w = static_cast<double>(ts_ms - a.ts_ms) / static_cast<double>(b.ts_ms - a.ts_ms);
 
-    return {a.temperature_c + w * (b.temperature_c - a.temperature_c),
-            a.humidity_pct + w * (b.humidity_pct - a.humidity_pct)};
+    return {a.temperature_c + w * (b.temperature_c - a.temperature_c), a.humidity_pct + w * (b.humidity_pct - a.humidity_pct)};
 }
 
 OutdoorConditions RealWeatherOutdoor::at(std::int64_t ts_ms) const {
@@ -92,8 +90,7 @@ OutdoorConditions RealWeatherOutdoor::at(std::int64_t ts_ms) const {
     const OutdoorConditions edge = interpolate(ts_ms);
     const OutdoorConditions synth = synthetic.at(ts_ms);
 
-    return {edge.temperature_c + w * (synth.temperature_c - edge.temperature_c),
-            edge.humidity_pct + w * (synth.humidity_pct - edge.humidity_pct)};
+    return {edge.temperature_c + w * (synth.temperature_c - edge.temperature_c), edge.humidity_pct + w * (synth.humidity_pct - edge.humidity_pct)};
 }
 
 std::string_view RealWeatherOutdoor::source(std::int64_t ts_ms) const {

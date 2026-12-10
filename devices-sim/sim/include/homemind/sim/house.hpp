@@ -87,8 +87,7 @@ struct IntruderState {
 /// The simulated house. Sensors keep references to its rooms: it must not be moved after construction.
 class House {
 public:
-    House(HouseConfig config, std::vector<RoomConfig> rooms, std::unique_ptr<IOutdoorModel> outdoor, std::uint32_t seed,
-          std::int64_t start_ms);
+    House(HouseConfig config, std::vector<RoomConfig> rooms, std::unique_ptr<IOutdoorModel> outdoor, std::uint32_t seed, std::int64_t start_ms);
     House(const House&) = delete;
     House& operator=(const House&) = delete;
 

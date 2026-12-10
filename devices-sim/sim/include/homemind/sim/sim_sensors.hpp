@@ -23,12 +23,7 @@ public:
         core::PublishPolicy policy{60'000, false};
     };
 
-    SimAnalogSensor(std::string device_id, std::string topic, std::string unit, std::function<double()> source,
-                    Params params, std::uint32_t seed)
-        : SensorBase(std::move(device_id), std::move(topic), std::move(unit), params.policy),
-          source_(std::move(source)),
-          params_(params),
-          noise_(params.noise_std, seed) {}
+    SimAnalogSensor(std::string device_id, std::string topic, std::string unit, std::function<double()> source, Params params, std::uint32_t seed) : SensorBase(std::move(device_id), std::move(topic), std::move(unit), params.policy), source_(std::move(source)), params_(params), noise_(params.noise_std, seed) {}
 
 protected:
     core::Value measure(std::int64_t) override { return core::quantize(source_() + noise_(), params_.resolution); }
@@ -42,9 +37,7 @@ private:
 /// Binary sensor (PIR, reed switch, relay state): publishes on every change plus a periodic heartbeat.
 class SimBinarySensor final : public core::SensorBase {
 public:
-    SimBinarySensor(std::string device_id, std::string topic, std::function<bool()> source,
-                    core::PublishPolicy policy = {300'000, true})
-        : SensorBase(std::move(device_id), std::move(topic), "bool", policy), source_(std::move(source)) {}
+    SimBinarySensor(std::string device_id, std::string topic, std::function<bool()> source, core::PublishPolicy policy = {300'000, true}) : SensorBase(std::move(device_id), std::move(topic), "bool", policy), source_(std::move(source)) {}
 
 protected:
     core::Value measure(std::int64_t) override { return source_(); }

@@ -53,9 +53,9 @@ struct Stats {
     double latency_ms{0};  ///< Mean MQTT reception -> database commit delay of the last batch.
 };
 
-void writer_loop(DbWriter& db, BoundedQueue<Item>& queue, Stats& stats, std::size_t batch_max,
-                 std::chrono::milliseconds flush) {
+void writer_loop(DbWriter& db, BoundedQueue<Item>& queue, Stats& stats, std::size_t batch_max, std::chrono::milliseconds flush) {
     std::vector<Item> batch;
+
     while (!g_stop.load()) {
         batch.clear();
         if (queue.drain(batch, batch_max, flush) == 0) {
@@ -78,8 +78,7 @@ void writer_loop(DbWriter& db, BoundedQueue<Item>& queue, Stats& stats, std::siz
 
         stats.db_connected = true;
 
-        const double write_ms =
-            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        const double write_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
         const std::int64_t committed = now_ms();
 
         double latency_sum = 0;
@@ -137,12 +136,7 @@ int main() {
     DbWriter db(db_url);
 
     mqtt::async_client client(uri, "homemind-gateway");
-    const auto options = mqtt::connect_options_builder::v3()
-                             .clean_session(true)
-                             .keep_alive_interval(20s)
-                             .automatic_reconnect(1s, 30s)
-                             .will(mqtt::message(status_topic, "offline", 1, true))
-                             .finalize();
+    const auto options = mqtt::connect_options_builder::v3().clean_session(true).keep_alive_interval(20s).automatic_reconnect(1s, 30s).will(mqtt::message(status_topic, "offline", 1, true)).finalize();
 
     client.set_connected_handler([&](const std::string&) {
         spdlog::info("MQTT connected to {}, subscribing to {}/#", uri, prefix);
@@ -213,17 +207,7 @@ int main() {
 
         const std::uint64_t received = stats.received, inserted = stats.inserted;
         nlohmann::json j = {
-            {"wall_ts", now_ms()},
-            {"received", received},
-            {"inserted", inserted},
-            {"rejected", stats.rejected.load()},
-            {"dropped", stats.dropped.load()},
-            {"db_errors", stats.db_errors.load()},
-            {"truth_events", stats.truth_events.load()},
-            {"queue", queue.size()},
-            {"db_connected", stats.db_connected.load()},
-            {"rate_in", static_cast<double>(received - prev_received) / dt},
-            {"rate_db", static_cast<double>(inserted - prev_inserted) / dt},
+            {"wall_ts", now_ms()}, {"received", received}, {"inserted", inserted}, {"rejected", stats.rejected.load()}, {"dropped", stats.dropped.load()}, {"db_errors", stats.db_errors.load()}, {"truth_events", stats.truth_events.load()}, {"queue", queue.size()}, {"db_connected", stats.db_connected.load()}, {"rate_in", static_cast<double>(received - prev_received) / dt}, {"rate_db", static_cast<double>(inserted - prev_inserted) / dt},
         };
 
         {
@@ -244,9 +228,7 @@ int main() {
 
         if (now >= next_log) {
             next_log = now + 10s;
-            spdlog::info("received={} inserted={} rejected={} queue={} db={} latency={:.0f}ms", received, inserted,
-                         stats.rejected.load(), queue.size(), stats.db_connected.load() ? "up" : "down",
-                         j["latency_ms"].get<double>());
+            spdlog::info("received={} inserted={} rejected={} queue={} db={} latency={:.0f}ms", received, inserted, stats.rejected.load(), queue.size(), stats.db_connected.load() ? "up" : "down", j["latency_ms"].get<double>());
         }
     }
 

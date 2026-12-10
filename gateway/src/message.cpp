@@ -93,23 +93,23 @@ std::optional<SensorTopic> parse_sensor_topic(std::string_view topic, std::strin
     return SensorTopic{std::string(room), std::string(sensor)};
 }
 
-std::optional<ReadingRow> parse_reading(const SensorTopic& topic, std::string_view payload, std::int64_t received_ms,
-                                        std::string* error) {
+std::optional<ReadingRow> parse_reading(const SensorTopic& topic, std::string_view payload, std::int64_t received_ms, std::string* error) {
     const auto json = nlohmann::json::parse(payload, nullptr, false);
+
     if (json.is_discarded() || !json.is_object()) {
         set_error(error, "payload is not a JSON object");
 
         return std::nullopt;
     }
 
-    if (!json.contains("device_id") || !json["device_id"].is_string() || !json.contains("ts") ||
-        !json["ts"].is_string() || !json.contains("value") || !json.contains("unit") || !json["unit"].is_string()) {
+    if (!json.contains("device_id") || !json["device_id"].is_string() || !json.contains("ts") || !json["ts"].is_string() || !json.contains("value") || !json.contains("unit") || !json["unit"].is_string()) {
         set_error(error, "missing or mistyped field (device_id, ts, value, unit)");
 
         return std::nullopt;
     }
 
     const auto ts = parse_iso8601_ms(json["ts"].get<std::string>());
+
     if (!ts) {
         set_error(error, "invalid ts");
 
@@ -117,7 +117,9 @@ std::optional<ReadingRow> parse_reading(const SensorTopic& topic, std::string_vi
     }
 
     double value = 0.0;
+
     const auto& v = json["value"];
+
     if (v.is_boolean()) {
         value = v.get<bool>() ? 1.0 : 0.0;
     } else if (v.is_number()) {
@@ -128,10 +130,7 @@ std::optional<ReadingRow> parse_reading(const SensorTopic& topic, std::string_vi
         return std::nullopt;
     }
 
-    return ReadingRow{*ts,          topic.room,
-                      topic.sensor, json["device_id"].get<std::string>(),
-                      value,        json["unit"].get<std::string>(),
-                      received_ms};
+    return ReadingRow{*ts, topic.room, topic.sensor, json["device_id"].get<std::string>(), value, json["unit"].get<std::string>(), received_ms};
 }
 
 std::optional<TruthEventRow> parse_truth_event(std::string_view payload, std::string* error) {

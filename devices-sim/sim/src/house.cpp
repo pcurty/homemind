@@ -29,9 +29,7 @@ double motion_rate_per_min(Activity activity, bool asleep) {
 
 }
 
-House::House(HouseConfig config, std::vector<RoomConfig> rooms, std::unique_ptr<IOutdoorModel> outdoor,
-             std::uint32_t seed, std::int64_t start_ms)
-    : config_(std::move(config)), outdoor_model_(std::move(outdoor)), rng_(seed), now_ms_(start_ms) {
+House::House(HouseConfig config, std::vector<RoomConfig> rooms, std::unique_ptr<IOutdoorModel> outdoor, std::uint32_t seed, std::int64_t start_ms) : config_(std::move(config)), outdoor_model_(std::move(outdoor)), rng_(seed), now_ms_(start_ms) {
     if (rooms.empty()) {
         throw std::invalid_argument("House needs at least one room");
     }
@@ -88,8 +86,7 @@ int House::index_of_role(RoomRole role) const {
 }
 
 bool House::occupant_home() const {
-    return occ_.phase == OccupantPhase::Home || occ_.phase == OccupantPhase::Arriving ||
-           occ_.phase == OccupantPhase::Leaving;
+    return occ_.phase == OccupantPhase::Home || occ_.phase == OccupantPhase::Arriving || occ_.phase == OccupantPhase::Leaving;
 }
 
 int House::home_room_for(Activity activity) const {
@@ -182,8 +179,7 @@ void House::step(std::int64_t now_ms, double dt_s) {
 
     update_rooms(now_ms, dt_s);
 
-    power_w_ = config_.standby_w + fridge_.power_w() + oven_.power_w() + hob_.power_w() + kettle_.power_w() +
-               (tv_on_ ? config_.tv_w : 0.0) + (lights_on_ ? config_.lights_w : 0.0);
+    power_w_ = config_.standby_w + fridge_.power_w() + oven_.power_w() + hob_.power_w() + kettle_.power_w() + (tv_on_ ? config_.tv_w : 0.0) + (lights_on_ ? config_.lights_w : 0.0);
     for (const auto& r : rooms_) {
         power_w_ += r.heater_on ? r.config.heater_kw * 1000.0 : 0.0;
     }
@@ -318,8 +314,7 @@ void House::update_appliances(const LocalTime& local, std::int64_t now_ms) {
 
     const bool awake_home = home && !occ_.asleep;
 
-    tv_on_ =
-        awake_home && (occ_.activity == Activity::Evening || (occ_.activity == Activity::Relaxing && local.hour >= 18));
+    tv_on_ = awake_home && (occ_.activity == Activity::Evening || (occ_.activity == Activity::Relaxing && local.hour >= 18));
     lights_on_ = awake_home && (local.hour < 8.5 || local.hour >= 17.25);
 }
 
@@ -348,8 +343,7 @@ void House::update_rooms(std::int64_t now_ms, double dt_s) {
 
         r.heater_on = heat;
 
-        double heat_kw = (heat ? c.heater_kw : 0.0) + (occupant_here ? (occ_.asleep ? 0.08 : 0.1) : 0.0) +
-                         (intruder_here ? 0.1 : 0.0);
+        double heat_kw = (heat ? c.heater_kw : 0.0) + (occupant_here ? (occ_.asleep ? 0.08 : 0.1) : 0.0) + (intruder_here ? 0.1 : 0.0);
         double vapour_g_h = occupant_here ? (occ_.asleep ? 35.0 : 50.0) : 0.0;
         if (c.role == RoomRole::Kitchen) {
             // Only part of the appliance power ends up as room heat (hood, oven insulation).
@@ -357,10 +351,8 @@ void House::update_rooms(std::int64_t now_ms, double dt_s) {
             vapour_g_h += (hob_.on() ? 600.0 : 0.0) + (oven_.on() ? 250.0 : 0.0) + (kettle_.on() ? 400.0 : 0.0);
         }
 
-        r.temperature_c = thermal_step(r.temperature_c, outdoor_.temperature_c, heat_kw,
-                                       r.window_open ? c.tau_window_h : c.tau_h, c.c_per_kwh, dt_s);
-        r.vapour_g_m3 = humidity_step(r.vapour_g_m3, outdoor_vapour, vapour_g_h, c.volume_m3,
-                                      r.window_open ? c.tau_vent_window_h : c.tau_vent_h, dt_s);
+        r.temperature_c = thermal_step(r.temperature_c, outdoor_.temperature_c, heat_kw, r.window_open ? c.tau_window_h : c.tau_h, c.c_per_kwh, dt_s);
+        r.vapour_g_m3 = humidity_step(r.vapour_g_m3, outdoor_vapour, vapour_g_h, c.volume_m3, r.window_open ? c.tau_vent_window_h : c.tau_vent_h, dt_s);
         r.vapour_g_m3 = std::min(r.vapour_g_m3, saturation_vapour_density(r.temperature_c));
         r.humidity_pct = relative_humidity(r.vapour_g_m3, r.temperature_c);
 

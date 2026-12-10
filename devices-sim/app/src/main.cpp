@@ -106,8 +106,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    spdlog::info("HomeMind devices-sim: {} rooms, {} devices, speed x{}, seed {}", cfg.rooms.size(), cfg.devices.size(),
-                 cfg.simulation.speed, cfg.simulation.seed);
+    spdlog::info("HomeMind devices-sim: {} rooms, {} devices, speed x{}, seed {}", cfg.rooms.size(), cfg.devices.size(), cfg.simulation.speed, cfg.simulation.seed);
 
     const auto tick = std::chrono::milliseconds(cfg.simulation.tick_ms);
     app::Simulator simulator(std::move(cfg), transport, start_ms);
@@ -144,8 +143,7 @@ int main(int argc, char** argv) {
 
             spdlog::info("command {}: {}", result.cmd.empty() ? "?" : result.cmd, result.message);
 
-            const nlohmann::json ack = {
-                {"cmd", result.cmd}, {"ok", result.ok}, {"message", result.message}, {"wall_ts", wall_clock_ms()}};
+            const nlohmann::json ack = {{"cmd", result.cmd}, {"ok", result.ok}, {"message", result.message}, {"wall_ts", wall_clock_ms()}};
 
             transport.publish(prefix + "/_sim/ack", ack.dump(), 1, false);
             next_state = clock::now();  // Reflect the change in the UI immediately.

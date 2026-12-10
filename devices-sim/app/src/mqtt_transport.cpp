@@ -6,15 +6,8 @@
 
 namespace homemind::app {
 
-MqttTransport::MqttTransport(const std::string& server_uri, const std::string& client_id, std::string status_topic)
-    : client_(server_uri, client_id), status_topic_(std::move(status_topic)) {
-    options_ = mqtt::connect_options_builder::v3()
-                   .clean_session(true)
-                   .keep_alive_interval(std::chrono::seconds(20))
-                   .connect_timeout(std::chrono::seconds(5))
-                   .automatic_reconnect(std::chrono::seconds(1), std::chrono::seconds(30))
-                   .will(mqtt::message(status_topic_, "offline", 1, true))
-                   .finalize();
+MqttTransport::MqttTransport(const std::string& server_uri, const std::string& client_id, std::string status_topic) : client_(server_uri, client_id), status_topic_(std::move(status_topic)) {
+    options_ = mqtt::connect_options_builder::v3().clean_session(true).keep_alive_interval(std::chrono::seconds(20)).connect_timeout(std::chrono::seconds(5)).automatic_reconnect(std::chrono::seconds(1), std::chrono::seconds(30)).will(mqtt::message(status_topic_, "offline", 1, true)).finalize();
 
     client_.set_connected_handler([this](const std::string&) {
         spdlog::info("MQTT connected to {}", client_.get_server_uri());
@@ -46,9 +39,7 @@ MqttTransport::MqttTransport(const std::string& server_uri, const std::string& c
             handler(msg->get_topic(), msg->get_payload_str());
         }
     });
-    client_.set_connection_lost_handler([](const std::string& cause) {
-        spdlog::warn("MQTT connection lost ({}), reconnecting...", cause.empty() ? "no reason" : cause);
-    });
+    client_.set_connection_lost_handler([](const std::string& cause) { spdlog::warn("MQTT connection lost ({}), reconnecting...", cause.empty() ? "no reason" : cause); });
 }
 
 MqttTransport::~MqttTransport() {

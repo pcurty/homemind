@@ -31,15 +31,13 @@ private:
 /// Exponential relaxation of `value` toward `equilibrium` with time constant `tau_h`, over `dt_s` seconds.
 [[nodiscard]] double relax(double value, double equilibrium, double tau_h, double dt_s);
 
-[[nodiscard]] double thermal_step(double temperature_c, double outdoor_c, double heat_kw, double tau_h,
-                                  double c_per_kwh, double dt_s);
+[[nodiscard]] double thermal_step(double temperature_c, double outdoor_c, double heat_kw, double tau_h, double c_per_kwh, double dt_s);
 
 /// Saturation water-vapour density in g/m³ (Magnus formula, valid for -45..60 °C).
 [[nodiscard]] double saturation_vapour_density(double temperature_c);
 [[nodiscard]] double relative_humidity(double vapour_g_m3, double temperature_c);
 [[nodiscard]] double vapour_density(double relative_humidity_pct, double temperature_c);
 
-[[nodiscard]] double humidity_step(double vapour_g_m3, double outdoor_vapour_g_m3, double source_g_per_h,
-                                   double volume_m3, double tau_vent_h, double dt_s);
+[[nodiscard]] double humidity_step(double vapour_g_m3, double outdoor_vapour_g_m3, double source_g_per_h, double volume_m3, double tau_vent_h, double dt_s);
 
 }

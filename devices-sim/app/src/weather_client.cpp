@@ -100,8 +100,7 @@ std::optional<std::string> http_get(const std::string& url, long timeout_s) {
     return body;
 }
 
-WeatherUpdater::WeatherUpdater(WeatherConfig config, sim::RealWeatherOutdoor& target)
-    : config_(config), target_(target) {
+WeatherUpdater::WeatherUpdater(WeatherConfig config, sim::RealWeatherOutdoor& target) : config_(config), target_(target) {
     fetch_once();
     thread_ = std::jthread([this](std::stop_token stop) { run(stop); });
 }
@@ -123,8 +122,7 @@ bool WeatherUpdater::fetch_once() {
     try {
         auto samples = parse_open_meteo(*body);
 
-        spdlog::info("Open-Meteo: {} hourly samples for ({:.2f}, {:.2f})", samples.size(), config_.latitude,
-                     config_.longitude);
+        spdlog::info("Open-Meteo: {} hourly samples for ({:.2f}, {:.2f})", samples.size(), config_.latitude, config_.longitude);
         target_.set_series(std::move(samples));
 
         return true;

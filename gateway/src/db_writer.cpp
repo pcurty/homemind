@@ -48,12 +48,10 @@ void DbWriter::write(const std::vector<Item>& batch) {
 
         {
             // COPY is the fastest ingestion path PostgreSQL offers.
-            auto stream = pqxx::stream_to::table(tx, {"readings"},
-                                                 {"ts", "room", "sensor", "device_id", "value", "unit", "received_at"});
+            auto stream = pqxx::stream_to::table(tx, {"readings"}, {"ts", "room", "sensor", "device_id", "value", "unit", "received_at"});
             for (const auto& item : batch) {
                 if (const auto* r = std::get_if<ReadingRow>(&item)) {
-                    stream.write_values(core::format_iso8601_utc(r->ts_ms), r->room, r->sensor, r->device_id, r->value,
-                                        r->unit, core::format_iso8601_utc(r->received_ms));
+                    stream.write_values(core::format_iso8601_utc(r->ts_ms), r->room, r->sensor, r->device_id, r->value, r->unit, core::format_iso8601_utc(r->received_ms));
 
                     auto& slot = latest[{r->room, r->sensor}];
 
@@ -90,8 +88,7 @@ void DbWriter::write(const std::vector<Item>& batch) {
                     "VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb) "
                     "ON CONFLICT (id) DO UPDATE SET end_ts = COALESCE(EXCLUDED.end_ts, truth_events.end_ts), "
                     "details = truth_events.details || EXCLUDED.details",
-                    pqxx::params{t->id, t->type, opt(t->room), opt(t->sensor), core::format_iso8601_utc(t->start_ms),
-                                 end, t->details_json});
+                    pqxx::params{t->id, t->type, opt(t->room), opt(t->sensor), core::format_iso8601_utc(t->start_ms), end, t->details_json});
             }
         }
 
